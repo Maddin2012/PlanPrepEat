@@ -79,7 +79,13 @@ export function windowStart(now: Date = new Date()): ISODate {
   return addDays(todayISO(now), -DAYS_BEFORE_TODAY)
 }
 
-/** Der letzte Tag des Fensters. */
+/**
+ * Der letzte Tag des Fensters.
+ *
+ * **Das Fenster beschreibt nur noch den Essensplan** — welche Tage beim Öffnen
+ * im Bild sind. Die Einkaufsliste hatte einmal dasselbe Fenster und ist davon
+ * los: Sie rechnet, was im Plan steht, ohne Rücksicht auf ein Datum.
+ */
 export function windowEnd(now: Date = new Date()): ISODate {
   return addDays(windowStart(now), WINDOW_DAYS - 1)
 }

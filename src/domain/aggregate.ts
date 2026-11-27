@@ -1,6 +1,5 @@
 import type {
   Ingredient,
-  ISODate,
   PlanSlot,
   Recipe,
   ShoppingItem,
@@ -14,8 +13,7 @@ import {
   parseManualKey,
   shoppingKey,
 } from './shoppingKeys.ts'
-import { dropExpired, isMarkActive } from './shoppingMarks.ts'
-import { todayISO } from './planWindow.ts'
+import { isChecked } from './shoppingMarks.ts'
 import { normalize, roundForShopping } from './units.ts'
 import { scaleAmount } from './scaling.ts'
 
@@ -201,52 +199,21 @@ function collectBuckets(
 /**
  * Einen zusammengerechneten Posten in die Form der Liste bringen.
  *
- * Hier fällt auch die Entscheidung, ob ein gesetztes Häkchen **noch gilt**.
- * Zwei Dinge können es fallen lassen:
+ * **Abgehakt ist abgehakt.** Hier stand einmal eine Verzweigung, die ein
+ * Häkchen von sich aus wieder aufreißen konnte — weil ein Gericht dazukam oder
+ * weil die Menge über das Abgehakte stieg. Beides ist weg: Es sorgte dafür,
+ * dass jede Woche wieder alles offen dastand, Mehl und Öl eingeschlossen.
  *
- * 1. **Ein Gericht ist dazugekommen.** Dann wird für dieses Gericht
- *    eingekauft, und zwar unabhängig von jeder Menge. Das ist die wichtigere
- *    der beiden Regeln und die, die vorher gefehlt hat: Wer Spaghetti gegessen
- *    und danach ein neues Nudelgericht eingeplant hatte, sah die Nudeln nicht
- *    auf der Liste, weil `500 > 500` nun einmal falsch ist. Die Menge weiß
- *    nicht, dass die Nudeln inzwischen im Magen sind — der Plan weiß es.
- * 2. **Es wird mehr gebraucht als beim Abhaken dastand** (Portionen hoch, das
- *    Rezept geändert). Dann sagt `remaining`, was noch fehlt.
- *
- * `remaining` nur, wenn **nichts** aus dem Plan weggefallen ist: Ist ein
- * Gericht verschwunden, wurde sein Einkauf vermutlich verbraucht, und ein
- * Abzug davon wäre geraten. Dann steht die volle Menge da.
- *
- * Ein Gericht, das nur **weggefallen** ist, lässt das Häkchen stehen — gegessen
- * oder abbestellt, gekauft ist es trotzdem.
+ * Vom Häkchen zu wissen, ob es gesetzt ist, genügt. Verschwinden tut ein
+ * Posten nur noch dadurch, dass sein Rezept aus dem Plan genommen wird — dann
+ * räumt `pruneShoppingState` das Häkchen gleich mit weg.
  */
-function toItem(
-  bucket: Bucket,
-  state: ShoppingState,
-  today: ISODate,
-): ShoppingItem {
+function toItem(bucket: Bucket, state: ShoppingState): ShoppingItem {
   const override = state.overrides[bucket.key]
   const hasOverride = typeof override === 'number' && Number.isFinite(override)
   const amount = hasOverride
     ? override
     : roundForShopping(bucket.amount, bucket.unit)
-
-  const marked = isMarkActive(state.checked[bucket.key], today)
-
-  const wandel = marked
-    ? planChange(state.checkedPlan[bucket.key], bucket.positions)
-    : null
-  const neuesGericht = hasNewDish(wandel)
-  const etwasWeg = (wandel?.gone.length ?? 0) > 0
-
-  const bought = state.checkedAmount[bucket.key]
-  // Ohne hinterlegte Menge gibt es nichts zu vergleichen: ein Häkchen aus der
-  // Zeit vor diesem Feld, oder ein Posten ohne Mengenangabe wie Salz. Beide
-  // bleiben abgehakt.
-  const comparable =
-    marked && typeof bought === 'number' && Number.isFinite(bought)
-  const nachschlag = comparable && amount > bought
-  const wiederOffen = neuesGericht || nachschlag
 
   return {
     key: bucket.key,
@@ -255,15 +222,10 @@ function toItem(
     // in der Liste nur mit dem Namen dargestellt.
     amount: amount === 0 ? null : amount,
     unit: amount === 0 ? null : bucket.unit,
-    checked: marked && !wiederOffen,
+    checked: isChecked(state.checked, bucket.key),
     edited: hasOverride,
     manual: false,
     sources: [...bucket.sources].sort((a, b) => a.localeCompare(b, 'de')),
-    // Gerundet wie jede andere Menge auch — 333,333 g Mehl kauft niemand.
-    remaining:
-      wiederOffen && nachschlag && !etwasWeg
-        ? roundForShopping(amount - bought, bucket.unit)
-        : null,
     positions: [...bucket.positions],
   }
 }
@@ -281,12 +243,11 @@ export function buildShoppingList(
   planned: PlannedRecipe[],
   ingredients: Map<string, Ingredient>,
   state: ShoppingState,
-  today: ISODate = todayISO(),
 ): ShoppingItem[] {
   const items: ShoppingItem[] = []
 
   for (const bucket of collectBuckets(planned, ingredients).values()) {
-    items.push(toItem(bucket, state, today))
+    items.push(toItem(bucket, state))
   }
 
   for (const entry of state.manual) {
@@ -296,13 +257,10 @@ export function buildShoppingList(
       name: entry.name,
       amount: entry.amount,
       unit: entry.unit,
-      checked: isMarkActive(state.checked[key], today),
+      checked: isChecked(state.checked, key),
       edited: false,
       manual: true,
       sources: [],
-      // Ein eigener Posten wächst nicht von selbst — seine Menge steht da,
-      // weil jemand sie hingeschrieben hat.
-      remaining: null,
       // Und er hängt an keinem Rezept, also auch an keiner Stelle im Plan.
       positions: [],
     })
@@ -401,13 +359,12 @@ export function movedDishes(
   planned: PlannedRecipe[],
   ingredients: Map<string, Ingredient>,
   state: ShoppingState,
-  today: ISODate = todayISO(),
 ): MovedDish[] {
   const namen = new Map(planned.map((p) => [p.recipe.id, p.recipe.name]))
   const gefunden = new Map<string, MovedDish>()
 
   for (const bucket of collectBuckets(planned, ingredients).values()) {
-    if (!isMarkActive(state.checked[bucket.key], today)) continue
+    if (!isChecked(state.checked, bucket.key)) continue
     const wandel = planChange(state.checkedPlan[bucket.key], bucket.positions)
     if (!wandel) continue
 
@@ -462,21 +419,16 @@ export function movedDishes(
 export function pruneShoppingState(
   state: ShoppingState,
   liveKeys: Set<string>,
-  today: ISODate = todayISO(),
 ): ShoppingState {
   const manualKeys = new Set(state.manual.map((entry) => manualKey(entry.id)))
   const isLive = (key: string) => liveKeys.has(key) || manualKeys.has(key)
   const keepsPlace = (key: string) =>
     parseManualKey(key) === null || manualKeys.has(key)
 
-  const checked = dropExpired(pickKeys(state.checked, isLive), today)
+  const checked = pickKeys(state.checked, isLive)
 
   return {
     checked,
-    // An `checked` gebunden statt nur an `isLive`: Eine hinterlegte Menge ohne
-    // Häkchen hat keine Bedeutung mehr und würde beim nächsten Abhaken gegen
-    // einen alten Stand verglichen. So kann sie ihr Häkchen nicht überleben.
-    checkedAmount: pickKeys(state.checkedAmount, (key) => key in checked),
     // Aus demselben Grund an `checked` gebunden: Gemerkte Plan-Stellen ohne
     // Häkchen sagen nichts mehr und würden beim nächsten Abhaken gegen einen
     // alten Stand verglichen.

@@ -10,7 +10,6 @@ function item(partial: Partial<ShoppingItem> & { name: string }): ShoppingItem {
     checked: false,
     edited: false,
     manual: false,
-    remaining: null,
     positions: [],
     sources: [],
     ...partial,
@@ -26,9 +25,9 @@ const items: ShoppingItem[] = [
 
 describe('formatShoppingListText', () => {
   it('schreibt eine durchgehende Liste und lässt Abgehaktes weg', () => {
-    expect(formatShoppingListText(items, { from: '2026-08-18', to: '2026-08-29' })).toBe(
+    expect(formatShoppingListText(items, {})).toBe(
       [
-        'Einkaufsliste 18.08. – 29.08.2026',
+        'Einkaufsliste',
         '',
         '- Milch, 1 l',
         '- Salz',

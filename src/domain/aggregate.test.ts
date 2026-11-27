@@ -30,8 +30,6 @@ import type {
  * auf dem sie laufen.
  */
 const HEUTE = '2026-10-20'
-/** Acht Tage später: alles, was an HEUTE gesetzt wurde, ist dann abgelaufen. */
-const SPAETER = '2026-10-28'
 
 function ingredient(id: string, name: string): Ingredient {
   return { id, name, defaultUnit: 'g' }
@@ -281,7 +279,7 @@ describe('Reihenfolge der Einkaufsliste', () => {
   const platz = (...ids: string[]) => ids
 
   const namesOf = (state: ShoppingState) =>
-    buildShoppingList(planned, catalog, state, HEUTE).map((item) => item.name)
+    buildShoppingList(planned, catalog, state).map((item) => item.name)
 
   it('schiebt Abgehaktes ans Ende', () => {
     expect(
@@ -410,7 +408,7 @@ describe('Nutzer-Zustand über der Liste', () => {
       ...emptyShoppingState(),
       checked: { [onionKey]: HEUTE },
     }
-    expect(buildShoppingList(planned, catalog, state, HEUTE)[0].checked).toBe(true)
+    expect(buildShoppingList(planned, catalog, state)[0].checked).toBe(true)
   })
 
   it('lässt von Hand korrigierte Mengen die berechneten überschreiben', () => {
@@ -418,66 +416,9 @@ describe('Nutzer-Zustand über der Liste', () => {
       ...emptyShoppingState(),
       overrides: { [onionKey]: 1000 },
     }
-    const item = buildShoppingList(planned, catalog, state, HEUTE)[0]
+    const item = buildShoppingList(planned, catalog, state)[0]
     expect(item.amount).toBe(1000)
     expect(item.edited).toBe(true)
-  })
-
-  describe('ein Häkchen gilt eine Woche', () => {
-    const abgehakt: ShoppingState = {
-      ...emptyShoppingState(),
-      checked: { [onionKey]: HEUTE },
-    }
-
-    it('gilt innerhalb der Woche', () => {
-      expect(
-        buildShoppingList(planned, catalog, abgehakt, HEUTE)[0].checked,
-      ).toBe(true)
-    })
-
-    it('ist acht Tage später weg — nicht „schon erledigt" von letzter Woche', () => {
-      expect(
-        buildShoppingList(planned, catalog, abgehakt, SPAETER)[0].checked,
-      ).toBe(false)
-    })
-  })
-
-  it('mischt eigene Posten an der richtigen Stelle ein', () => {
-    const state: ShoppingState = {
-      ...emptyShoppingState(),
-      manual: [{ id: 'm1', name: 'Klopapier', amount: 1, unit: 'pkg' }],
-    }
-    const list = buildShoppingList(planned, catalog, state, HEUTE)
-    expect(list.map((item) => item.name)).toEqual(['Klopapier', 'Zwiebeln'])
-    expect(list.find((item) => item.manual)?.name).toBe('Klopapier')
-  })
-
-  it('überlebt eine Änderung am Essensplan', () => {
-    const state: ShoppingState = {
-      checked: { [onionKey]: HEUTE },
-      checkedAmount: {},
-      checkedPlan: {},
-      overrides: {},
-      manual: [{ id: 'm1', name: 'Klopapier', amount: 1, unit: 'pkg' }],
-      storeOrder: [],
-    }
-
-    // Ein zweites Rezept kommt in den Plan.
-    const b = recipe('b', 'Suppe', 2, [
-      { ingredientId: 'pasta', name: 'Nudeln', amount: 100, unit: 'g' },
-    ])
-    const erweitert = buildShoppingList(
-      [...planned, plan(b, 2)],
-      catalog,
-      state,
-      HEUTE,
-    )
-
-    expect(erweitert.find((item) => item.name === 'Zwiebeln')?.checked).toBe(
-      true,
-    )
-    expect(erweitert.find((item) => item.name === 'Klopapier')).toBeDefined()
-    expect(erweitert.find((item) => item.name === 'Nudeln')).toBeDefined()
   })
 })
 
@@ -485,21 +426,15 @@ describe('pruneShoppingState', () => {
   it('räumt Zustand weg, dessen Posten aus dem Plan geflogen ist', () => {
     const state: ShoppingState = {
       checked: { [shoppingKey('onion', 'g')]: HEUTE, [manualKey('m1')]: HEUTE },
-      checkedAmount: { [shoppingKey('onion', 'g')]: 200 },
       checkedPlan: {},
       overrides: { [shoppingKey('weg', 'g')]: 5 },
       manual: [{ id: 'm1', name: 'Klopapier', amount: null, unit: null }],
       storeOrder: ['onion', 'weg', manualKey('m1')],
     }
 
-    // `HEUTE` muss mit: Ohne festes Datum nimmt `pruneShoppingState` die Uhr
-    // des Rechners, und die Häkchen aus diesem Stand wären je nach Tag des
-    // Testlaufs abgelaufen oder nicht.
     const pruned = pruneShoppingState(
       state,
-      new Set([shoppingKey('onion', 'g')]),
-      HEUTE,
-    )
+      new Set([shoppingKey('onion', 'g')]))
 
     expect(pruned.checked).toEqual({
       [shoppingKey('onion', 'g')]: HEUTE,
@@ -520,14 +455,9 @@ describe('pruneShoppingState', () => {
       storeOrder: ['onion', 'weg', manualKey('m1')],
     }
 
-    // `HEUTE` muss mit: Ohne festes Datum nimmt `pruneShoppingState` die Uhr
-    // des Rechners, und die Häkchen aus diesem Stand wären je nach Tag des
-    // Testlaufs abgelaufen oder nicht.
     const pruned = pruneShoppingState(
       state,
-      new Set([shoppingKey('onion', 'g')]),
-      HEUTE,
-    )
+      new Set([shoppingKey('onion', 'g')]))
 
     expect(pruned.storeOrder).toEqual(['onion', 'weg', manualKey('m1')])
   })
@@ -597,7 +527,6 @@ describe('byStoreOrder', () => {
     name,
     amount: null,
     unit: null,
-    remaining: null,
     positions: [],
     checked: false,
     edited: false,
@@ -646,283 +575,6 @@ describe('byStoreOrder', () => {
  * Häkchen blieb, und die Zeile lag weiter unten im Erledigt-Block. Dort sieht
  * niemand nach, wenn der Einkauf als fertig gilt.
  */
-describe('Nachschlag: mehr nötig als beim Abhaken', () => {
-  const nudelKey = shoppingKey('pasta', 'g')
-  const pasta = (id: string, gramm: number) =>
-    recipe(id, 'One Pot Pasta', 2, [
-      { ingredientId: 'pasta', name: 'Nudeln', amount: gramm, unit: 'g' },
-    ])
-
-  /** Zwei Mal eingeplant, 1000 g gekauft und abgehakt. */
-  const nachDemEinkauf: ShoppingState = {
-    ...emptyShoppingState(),
-    checked: { [nudelKey]: HEUTE },
-    checkedAmount: { [nudelKey]: 1000 },
-  }
-
-  const liste = (anzahl: number, state: ShoppingState) =>
-    buildShoppingList(
-      Array.from({ length: anzahl }, (_, i) =>
-        plan(pasta(`r${i}`, 500), 2),
-      ),
-      catalog,
-      state,
-      HEUTE,
-    )
-
-  it('öffnet den Posten wieder und sagt, wie viel noch fehlt', () => {
-    const [nudeln] = liste(3, nachDemEinkauf)
-    expect(nudeln.checked).toBe(false)
-    // Die Gesamtmenge bleibt stehen, der Nachschlag kommt dazu.
-    expect(nudeln.amount).toBe(1500)
-    expect(nudeln.remaining).toBe(500)
-  })
-
-  it('lässt das Häkchen stehen, solange nicht mehr nötig ist', () => {
-    const [nudeln] = liste(2, nachDemEinkauf)
-    expect(nudeln.checked).toBe(true)
-    expect(nudeln.remaining).toBeNull()
-  })
-
-  it('lässt das Häkchen auch stehen, wenn weniger nötig wird', () => {
-    // Ein Rezept fliegt aus dem Plan. Gekauft ist gekauft.
-    const [nudeln] = liste(1, nachDemEinkauf)
-    expect(nudeln.checked).toBe(true)
-    expect(nudeln.remaining).toBeNull()
-  })
-
-  /**
-   * Der Stand am Tag des Updates: Häkchen aus der Zeit vor diesem Feld. Ohne
-   * hinterlegte Menge gibt es nichts zu vergleichen — und ein geratener Wert
-   * wäre schlimmer als keiner, weil er einen fertigen Einkauf aufmachte.
-   */
-  it('lässt ein Häkchen ohne hinterlegte Menge in Ruhe', () => {
-    const alt: ShoppingState = {
-      ...emptyShoppingState(),
-      checked: { [nudelKey]: HEUTE },
-    }
-    const [nudeln] = liste(3, alt)
-    expect(nudeln.checked).toBe(true)
-    expect(nudeln.remaining).toBeNull()
-  })
-
-  it('rührt Zutaten ohne Mengenangabe nicht an', () => {
-    // Salz hat keine Zahl, die wachsen könnte — und es ist im Haus.
-    const salzig = (id: string) =>
-      recipe(id, 'Suppe', 2, [
-        { ingredientId: 'salt', name: 'Salz', amount: 0, unit: 'g' },
-      ])
-    const state: ShoppingState = {
-      ...emptyShoppingState(),
-      checked: { [shoppingKey('salt', 'g')]: HEUTE },
-    }
-    const [salz] = buildShoppingList(
-      [
-        plan(salzig('s1'), 2),
-        plan(salzig('s2'), 2),
-      ],
-      catalog,
-      state,
-      HEUTE,
-    )
-    expect(salz.amount).toBeNull()
-    expect(salz.checked).toBe(true)
-    expect(salz.remaining).toBeNull()
-  })
-
-  it('wirft die gemerkte Menge weg, sobald das Häkchen weg ist', () => {
-    const gekuerzt = pruneShoppingState(
-      { ...nachDemEinkauf, checked: {} },
-      new Set([nudelKey]),
-      HEUTE,
-    )
-    expect(gekuerzt.checkedAmount).toEqual({})
-  })
-
-  it('wirft sie auch weg, wenn das Häkchen verfallen ist', () => {
-    const gekuerzt = pruneShoppingState(
-      nachDemEinkauf,
-      new Set([nudelKey]),
-      SPAETER,
-    )
-    expect(gekuerzt.checked).toEqual({})
-    expect(gekuerzt.checkedAmount).toEqual({})
-  })
-})
-
-/**
- * Martins Meldung vom 18.11.: „Die Nudeln wurden nicht mit reingenommen, weil
- * wir gerade erst Spaghetti gegessen haben."
- *
- * Der Einkauf war erledigt und die Nudeln abgehakt. Dann kam ein neues
- * Nudelgericht in den Plan — und blieb unsichtbar, weil die alte Regel nur
- * Mengen verglich: `500 > 500` ist falsch, also galt das Häkchen weiter. Dass
- * die gekauften Nudeln längst gegessen waren, konnte die Menge nicht wissen.
- */
-describe('Ein neu eingeplantes Gericht holt seine Zutaten zurück', () => {
-  const nudelKey = shoppingKey('pasta', 'g')
-  const SPAGHETTI = '2026-10-19_dinner'
-  const AUFLAUF = '2026-10-22_dinner'
-
-  const nudelrezept = (id: string, name: string) =>
-    recipe(id, name, 2, [
-      { ingredientId: 'pasta', name: 'Nudeln', amount: 500, unit: 'g' },
-    ])
-  const spaghetti = nudelrezept('spag', 'Spaghetti')
-  const auflauf = nudelrezept('aufl', 'Nudelauflauf')
-
-  /** Nach dem Einkauf: 500 g gekauft, abgehakt, damals stand nur Spaghetti da. */
-  const nachDemEinkauf: ShoppingState = {
-    ...emptyShoppingState(),
-    checked: { [nudelKey]: HEUTE },
-    checkedAmount: { [nudelKey]: 500 },
-    checkedPlan: { [nudelKey]: [planPosition(SPAGHETTI, 'spag', 0)] },
-  }
-
-  it('Martins Fall: Spaghetti gegessen, Auflauf neu eingeplant', () => {
-    const [nudeln] = buildShoppingList(
-      [
-        // Das gekochte Spaghetti steht weiter auf seinem Tag im Plan.
-        plan(spaghetti, 2, SPAGHETTI),
-        plan(auflauf, 2, AUFLAUF),
-      ],
-      catalog,
-      nachDemEinkauf,
-      HEUTE,
-    )
-    expect(nudeln.checked).toBe(false)
-    expect(nudeln.amount).toBe(1000)
-    expect(nudeln.remaining).toBe(500)
-  })
-
-  it('auch wenn das alte Gericht aus dem Plan gefallen ist', () => {
-    // Dann ist nichts abzuziehen: Der Einkauf wurde verbraucht, es steht die
-    // volle Menge da. `500 > 500` wäre falsch — trotzdem muss die Zeile offen
-    // sein, und genau daran ist die alte Regel gescheitert.
-    const [nudeln] = buildShoppingList(
-      [plan(auflauf, 2, AUFLAUF)],
-      catalog,
-      nachDemEinkauf,
-      HEUTE,
-    )
-    expect(nudeln.checked).toBe(false)
-    expect(nudeln.amount).toBe(500)
-    expect(nudeln.remaining).toBeNull()
-  })
-
-  it('auch wenn das neue Gericht weniger braucht als gekauft wurde', () => {
-    // Die Großpackung: 1 kg gekauft, das neue Gericht will 500 g. Die Menge
-    // spricht dagegen, der Plan dafür — und der Plan hat recht, denn gegessen
-    // ist gegessen.
-    const [nudeln] = buildShoppingList(
-      [plan(auflauf, 2, AUFLAUF)],
-      catalog,
-      { ...nachDemEinkauf, checkedAmount: { [nudelKey]: 1000 } },
-      HEUTE,
-    )
-    expect(nudeln.checked).toBe(false)
-    expect(nudeln.remaining).toBeNull()
-  })
-
-  it('dasselbe Rezept ein zweites Mal zählt als neues Gericht', () => {
-    const [nudeln] = buildShoppingList(
-      [plan(spaghetti, 2, SPAGHETTI), plan(spaghetti, 2, AUFLAUF)],
-      catalog,
-      nachDemEinkauf,
-      HEUTE,
-    )
-    expect(nudeln.checked).toBe(false)
-  })
-
-  it('zweimal am selben Platz ebenso — zwei Bleche sind zwei Gerichte', () => {
-    const [nudeln] = buildShoppingList(
-      [plan(spaghetti, 2, SPAGHETTI), plan(spaghetti, 2, SPAGHETTI, 1)],
-      catalog,
-      nachDemEinkauf,
-      HEUTE,
-    )
-    expect(nudeln.checked).toBe(false)
-  })
-
-  it('ein bloß weggefallenes Gericht lässt das Häkchen stehen', () => {
-    // Gegessen oder abbestellt — gekauft ist es trotzdem.
-    const [nudeln] = buildShoppingList(
-      [plan(auflauf, 2, AUFLAUF)],
-      catalog,
-      {
-        ...nachDemEinkauf,
-        checkedPlan: {
-          [nudelKey]: [
-            planPosition(SPAGHETTI, 'spag', 0),
-            planPosition(AUFLAUF, 'aufl', 0),
-          ],
-        },
-        checkedAmount: { [nudelKey]: 1000 },
-      },
-      HEUTE,
-    )
-    expect(nudeln.checked).toBe(true)
-  })
-
-  it('ein verschobenes Gericht lässt das Häkchen stehen — die Frage kommt extra', () => {
-    const verschoben = [plan(spaghetti, 2, AUFLAUF)]
-    const [nudeln] = buildShoppingList(
-      verschoben,
-      catalog,
-      nachDemEinkauf,
-      HEUTE,
-    )
-    expect(nudeln.checked).toBe(true)
-
-    const gemeldet = movedDishes(verschoben, catalog, nachDemEinkauf, HEUTE)
-    expect(gemeldet).toHaveLength(1)
-    expect(gemeldet[0]).toMatchObject({
-      recipeId: 'spag',
-      name: 'Spaghetti',
-      from: SPAGHETTI,
-      to: AUFLAUF,
-      keys: [nudelKey],
-    })
-  })
-
-  it('bei einem neuen Gericht wird nicht gefragt', () => {
-    const gemeldet = movedDishes(
-      [plan(spaghetti, 2, SPAGHETTI), plan(auflauf, 2, AUFLAUF)],
-      catalog,
-      nachDemEinkauf,
-      HEUTE,
-    )
-    expect(gemeldet).toEqual([])
-  })
-
-  /**
-   * Der Stand am Tag des Updates: Häkchen ja, gemerkte Plan-Stellen nein. Ein
-   * Update darf keinen fertigen Einkauf wieder aufmachen.
-   */
-  it('lässt ein Häkchen ohne gemerkte Plan-Stellen in Ruhe', () => {
-    const [nudeln] = buildShoppingList(
-      [plan(spaghetti, 2, SPAGHETTI), plan(auflauf, 2, AUFLAUF)],
-      catalog,
-      {
-        ...emptyShoppingState(),
-        checked: { [nudelKey]: HEUTE },
-        checkedAmount: { [nudelKey]: 1000 },
-      },
-      HEUTE,
-    )
-    expect(nudeln.checked).toBe(true)
-  })
-
-  it('wirft die gemerkten Stellen weg, sobald das Häkchen weg ist', () => {
-    const gekuerzt = pruneShoppingState(
-      { ...nachDemEinkauf, checked: {} },
-      new Set([nudelKey]),
-      HEUTE,
-    )
-    expect(gekuerzt.checkedPlan).toEqual({})
-  })
-})
-
 describe('planChange und hasNewDish', () => {
   const a0 = planPosition('2026-10-20_dinner', 'a', 0)
   const a1 = planPosition('2026-10-21_dinner', 'a', 0)
@@ -954,5 +606,129 @@ describe('planChange und hasNewDish', () => {
 
   it('nur weggefallen ist kein neues Gericht', () => {
     expect(hasNewDish(planChange([a0, b0], new Set([a0])))).toBe(false)
+  })
+})
+
+/**
+ * Martins Regel vom 27.11., nachdem drei Mechaniken übereinander gewachsen
+ * waren und sich gegenseitig ins Gehege kamen:
+ *
+ * > „Wenn ich was auf den Essensplan raufpacke, packst du die Zutaten in die
+ * > Einkaufsliste. Wenn ich die Sachen abstreiche, sind sie abgestrichen. […]
+ * > Das ist einfach nur, dass da eine Liste ist, die ich abhaken kann."
+ *
+ * Kein Zeitfenster, keine Frist, nichts, was ein Häkchen von selbst aufreißt.
+ */
+describe('Rauf, runter — die Liste folgt dem Plan', () => {
+  const nudelKey = shoppingKey('pasta', 'g')
+  const nudelrezept = (id: string, name: string, gramm: number) =>
+    recipe(id, name, 2, [
+      { ingredientId: 'pasta', name: 'Nudeln', amount: gramm, unit: 'g' },
+    ])
+
+  it('Rezept eingeplant → Zutaten auf der Liste', () => {
+    const liste = buildShoppingList(
+      [plan(nudelrezept('a', 'Spaghetti', 500), 2)],
+      catalog,
+      emptyShoppingState(),
+    )
+    expect(liste.map((item) => item.name)).toEqual(['Nudeln'])
+    expect(liste[0].amount).toBe(500)
+    expect(liste[0].checked).toBe(false)
+  })
+
+  it('zwei Gerichte mit derselben Zutat → eine Zeile, Mengen summiert', () => {
+    const liste = buildShoppingList(
+      [
+        plan(nudelrezept('a', 'Spaghetti', 500), 2),
+        plan(nudelrezept('b', 'Auflauf', 300), 2),
+      ],
+      catalog,
+      emptyShoppingState(),
+    )
+    expect(liste).toHaveLength(1)
+    expect(liste[0].amount).toBe(800)
+  })
+
+  /**
+   * **Der Kern von Martins Ärger.**
+   *
+   * `checkedPlan` muss hier gesetzt sein, sonst beweist der Test nichts: Die
+   * alte Regel verglich die gemerkten Plan-Stellen mit den heutigen, und ohne
+   * gemerkte Stellen hätte sie ohnehin nichts getan. So steht sie scharf —
+   * abgehakt wurde, als nur Spaghetti im Plan stand, und danach kamen zwei
+   * Gerichte dazu. Gegen den vorigen Stand ist das rot.
+   */
+  it('abgehakt bleibt abgehakt, auch wenn Gerichte dazukommen', () => {
+    const abgehakt = {
+      ...emptyShoppingState(),
+      checked: { [nudelKey]: HEUTE },
+      checkedPlan: { [nudelKey]: [planPosition('2026-10-20_dinner', 'a', 0)] },
+    }
+    const liste = buildShoppingList(
+      [
+        plan(nudelrezept('a', 'Spaghetti', 500), 2, '2026-10-20_dinner'),
+        plan(nudelrezept('b', 'Auflauf', 300), 2, '2026-10-21_dinner'),
+        plan(nudelrezept('c', 'Lasagne', 400), 2, '2026-10-22_dinner'),
+      ],
+      catalog,
+      abgehakt,
+    )
+    expect(liste[0].checked).toBe(true)
+    expect(liste[0].amount).toBe(1200)
+  })
+
+  it('kein Zeitfenster: ein Rezept in zwei Monaten zählt mit', () => {
+    // Gegen den vorigen Stand rot — das Fenster endete nach acht Tagen.
+    const liste = buildShoppingList(
+      [plan(nudelrezept('a', 'Spaghetti', 500), 2, '2027-01-20_dinner')],
+      catalog,
+      emptyShoppingState(),
+    )
+    expect(liste.map((item) => item.name)).toEqual(['Nudeln'])
+  })
+
+  it('und ein Rezept von vor zwei Wochen ebenso', () => {
+    const liste = buildShoppingList(
+      [plan(nudelrezept('a', 'Spaghetti', 500), 2, '2026-10-06_lunch')],
+      catalog,
+      emptyShoppingState(),
+    )
+    expect(liste.map((item) => item.name)).toEqual(['Nudeln'])
+  })
+
+  it('Rezept raus → Posten weg, Häkchen mit', () => {
+    const abgehakt = {
+      ...emptyShoppingState(),
+      checked: { [nudelKey]: HEUTE },
+      checkedPlan: { [nudelKey]: ['2026-10-20_dinner|a|0'] },
+    }
+    // Ohne Rezept steht nichts mehr auf der Liste …
+    expect(buildShoppingList([], catalog, abgehakt)).toEqual([])
+
+    // … und das Aufräumen nimmt das Häkchen mit, damit ein später wieder
+    // eingeplantes Rezept **offen** zurückkommt.
+    const gekuerzt = pruneShoppingState(abgehakt, new Set())
+    expect(gekuerzt.checked).toEqual({})
+    expect(gekuerzt.checkedPlan).toEqual({})
+
+    const wieder = buildShoppingList(
+      [plan(nudelrezept('a', 'Spaghetti', 500), 2)],
+      catalog,
+      gekuerzt,
+    )
+    expect(wieder[0].checked).toBe(false)
+  })
+
+  it('die Rückfrage beim Verschieben bleibt', () => {
+    const abgehakt = {
+      ...emptyShoppingState(),
+      checked: { [nudelKey]: HEUTE },
+      checkedPlan: { [nudelKey]: [planPosition('2026-10-20_dinner', 'a', 0)] },
+    }
+    const verschoben = [
+      plan(nudelrezept('a', 'Spaghetti', 500), 2, '2026-10-22_dinner'),
+    ]
+    expect(movedDishes(verschoben, catalog, abgehakt)).toHaveLength(1)
   })
 })

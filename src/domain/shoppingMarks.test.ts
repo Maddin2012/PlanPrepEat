@@ -1,54 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  MARK_DAYS,
-  clearMark,
-  dropExpired,
-  isMarkActive,
-  setMark,
-  toMarkMap,
-} from './shoppingMarks.ts'
+import { clearMark, setMark, toMarkMap } from './shoppingMarks.ts'
 
 const HEUTE = '2026-10-20'
-
-describe('isMarkActive', () => {
-  it('gilt am Tag, an dem sie gesetzt wurde', () => {
-    expect(isMarkActive(HEUTE, HEUTE)).toBe(true)
-  })
-
-  it('gilt sechs Tage später noch', () => {
-    expect(isMarkActive('2026-10-14', HEUTE)).toBe(true)
-  })
-
-  it('ist nach genau einer Woche abgelaufen', () => {
-    // Die Grenze ausdrücklich geprüft: Genau hier entscheidet sich, ob die
-    // Kartoffeln nächste Woche wieder auf der Liste stehen.
-    expect(isMarkActive('2026-10-13', HEUTE)).toBe(false)
-  })
-
-  it('ist acht Tage später erst recht abgelaufen', () => {
-    expect(isMarkActive('2026-10-12', HEUTE)).toBe(false)
-  })
-
-  it('gilt auch mit einem Datum in der Zukunft', () => {
-    // Das zweite Gerät im Haushalt kann vorgehen; eine gerade gesetzte Marke
-    // darf nicht sofort verfallen.
-    expect(isMarkActive('2026-10-25', HEUTE)).toBe(true)
-  })
-
-  it('gilt nicht ohne oder mit krummem Datum', () => {
-    expect(isMarkActive(undefined, HEUTE)).toBe(false)
-    expect(isMarkActive('', HEUTE)).toBe(false)
-    expect(isMarkActive('irgendwann', HEUTE)).toBe(false)
-    expect(isMarkActive('20.10.2026', HEUTE)).toBe(false)
-  })
-
-  it('läuft über einen Monatswechsel richtig', () => {
-    // Textvergleich allein würde hier genügen, Datumsrechnung ist der Teil,
-    // der schiefgehen kann: 28. Oktober plus sieben Tage ist im November.
-    expect(isMarkActive('2026-10-28', '2026-11-03')).toBe(true)
-    expect(isMarkActive('2026-10-28', '2026-11-04')).toBe(false)
-  })
-})
 
 describe('setMark und clearMark', () => {
   it('setzt und entfernt, ohne das Alte anzufassen', () => {
@@ -68,14 +21,6 @@ describe('setMark und clearMark', () => {
 
   it('verkraftet das Entfernen einer Marke, die es nicht gibt', () => {
     expect(clearMark({ a: HEUTE }, 'b')).toEqual({ a: HEUTE })
-  })
-})
-
-describe('dropExpired', () => {
-  it('behält nur, was noch gilt', () => {
-    expect(
-      dropExpired({ frisch: '2026-10-18', alt: '2026-09-01' }, HEUTE),
-    ).toEqual({ frisch: '2026-10-18' })
   })
 })
 
@@ -107,11 +52,5 @@ describe('toMarkMap', () => {
     expect(toMarkMap(undefined)).toEqual({})
     expect(toMarkMap('a')).toEqual({})
     expect(toMarkMap(7)).toEqual({})
-  })
-})
-
-describe('MARK_DAYS', () => {
-  it('ist eine Woche', () => {
-    expect(MARK_DAYS).toBe(7)
   })
 })

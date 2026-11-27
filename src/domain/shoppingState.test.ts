@@ -6,7 +6,6 @@ describe('normalizeShoppingState', () => {
   it('lässt einen gültigen Zustand unverändert', () => {
     const state = {
       checked: { a: '2026-10-20' },
-      checkedAmount: { a: 500 },
       checkedPlan: { a: ['2026-10-20_dinner|r1|0'] },
       overrides: { a: 500 },
       manual: [{ id: 'm1', name: 'Klopapier', amount: null, unit: null }],
@@ -30,21 +29,6 @@ describe('normalizeShoppingState', () => {
     }
     const neu = normalizeShoppingState(alt)
     expect(neu.checked).toEqual({ a: '2026-10-20' })
-    expect(neu.checkedAmount).toEqual({})
-  })
-
-  it('wirft unbrauchbare Mengen weg, statt damit zu rechnen', () => {
-    const neu = normalizeShoppingState({
-      checked: { a: '2026-10-20' },
-      checkedAmount: { a: 'viel', b: NaN, c: 300 },
-      overrides: {},
-      removed: {},
-      manual: [],
-      storeOrder: [],
-    })
-    // `NaN > x` ist immer falsch — ein solcher Wert hielte das Häkchen still
-    // für immer fest.
-    expect(neu.checkedAmount).toEqual({ c: 300 })
   })
 
   it('macht aus dem alten Format einen leeren Zustand', () => {
@@ -156,7 +140,6 @@ describe('normalizeShoppingState', () => {
       ],
       new Map(),
       mitStreichung,
-      '2026-10-25',
     )
     expect(liste.map((item) => item.name)).toEqual(['Zwiebeln'])
   })

@@ -22,7 +22,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   useIngredientMap,
-  useRecipeMap,
+  useRecipes,
   useShoppingState,
   useSlots,
 } from '../../data/hooks.ts'
@@ -48,7 +48,6 @@ import {
 import {
   clearMark,
   dropNote,
-  rememberAmount,
   rememberPositions,
   setMark,
 } from '../../domain/shoppingMarks.ts'
@@ -66,11 +65,9 @@ import { formatShoppingListText } from '../../domain/exportList.ts'
 import {
   MEAL_LABELS,
   WEEKDAY_LONG,
-  formatRange,
+  calendarRange,
   fromISODate,
   parseSlotKey,
-  windowEnd,
-  windowStart,
   todayISO,
 } from '../../domain/planWindow.ts'
 import { newId } from '../../data/ids.ts'
@@ -116,13 +113,25 @@ function slotLabel(key: string): string {
 export default function ShoppingPage() {
   const repository = useRepository()
 
-  // Die Liste hängt fest an heute — sie folgt dem Kalender nicht, wenn dort
-  // weit vorgeblättert wird. Wer im Supermarkt steht, will nicht plötzlich die
-  // Zutaten vom nächsten Monat vor sich haben.
-  const [from, to] = useMemo(() => [windowStart(), windowEnd()], [])
+  /*
+   * **Kein Zeitfenster mehr.** Hier standen einmal zwölf Tage — drei zurück,
+   * acht voraus —, und was außerhalb lag, fehlte auf der Liste. Zusammen mit
+   * der Wochenfrist und dem Wiederaufreißen durch neue Gerichte ergab das eine
+   * Liste, die niemand mehr vorhersagen konnte.
+   *
+   * Jetzt gilt der Plan, und zwar ganz: Was eingeplant ist, steht auf der
+   * Liste; was aus dem Plan fliegt, verschwindet. Genommen wird derselbe
+   * Bereich, den der Essensplan ohnehin lädt — weiter reicht der Plan selbst
+   * nicht, ohne dass man ihn von Hand verlängert.
+   */
+  const { from, to } = useMemo(() => calendarRange(), [])
 
-  const { data: slots } = useSlots(from, to)
-  const recipesById = useRecipeMap()
+  const { data: slots, loading: slotsLoading } = useSlots(from, to)
+  const { data: recipeList, loading: recipesLoading } = useRecipes()
+  const recipesById = useMemo(
+    () => new Map(recipeList.map((recipe) => [recipe.id, recipe])),
+    [recipeList],
+  )
   const ingredients = useIngredientMap()
   const { data: state, loading: stateLoading } = useShoppingState()
 
@@ -147,6 +156,40 @@ export default function ShoppingPage() {
     () => buildShoppingList(planned, ingredients, state),
     [planned, ingredients, state],
   )
+
+  /**
+   * Aufräumen, wenn ein Rezept aus dem Plan geflogen ist.
+   *
+   * „Rezept runter → Zutaten runter" gilt auch für das Häkchen: Wer ein
+   * Gericht aus dem Plan nimmt und später wieder einplant, soll die Zutaten
+   * **offen** vorfinden und nicht abgehakt von einem Einkauf, der längst
+   * vorbei ist.
+   *
+   * Warum als Effekt und nicht in `update`: Dort wird schon aufgeräumt, aber
+   * `update` läuft nur, wenn jemand die **Liste** anfasst. Ein Rezept nimmt
+   * man im **Essensplan** aus dem Plan — da passiert hier nichts, und das
+   * Häkchen blieb liegen.
+   *
+   * **Die Wächter sind der heikle Teil.** Solange die Daten noch unterwegs
+   * sind, ist der Plan leer, und ein Aufräumen gegen einen leeren Plan würde
+   * jedes Häkchen wegwerfen. Deshalb erst, wenn alle drei Bestände da sind.
+   */
+  useEffect(() => {
+    if (stateLoading || slotsLoading || recipesLoading) return
+    const sauber = pruneShoppingState(state, liveShoppingKeys(planned))
+    if (canonical(sauber) === canonical(state)) return
+    // Das eigene Echo anmelden, sonst hielte die Seite diese Aufräumaktion für
+    // eine fremde Änderung und würfe den Rückgängig-Stapel weg.
+    rememberEcho(canonical(sauber))
+    void repository.saveShoppingState(sauber)
+  }, [
+    stateLoading,
+    slotsLoading,
+    recipesLoading,
+    state,
+    planned,
+    repository,
+  ])
 
   /**
    * Die Gerichte, bei denen die App nicht weiß, ob nachgekauft werden muss.
@@ -236,14 +279,9 @@ export default function ShoppingPage() {
           checked: item.checked
             ? clearMark(current.checked, item.key)
             : setMark(current.checked, item.key, todayISO()),
-          // Dazu die Menge, die gerade auf der Zeile stand. Daran erkennt die
-          // Liste später, ob durch ein neues Rezept mehr nötig geworden ist.
-          checkedAmount: item.checked
-            ? dropNote(current.checkedAmount, item.key)
-            : rememberAmount(current.checkedAmount, item.key, item.amount),
-          // Dazu, welche Gerichte die Zutat gerade verlangen. Kommt später
-          // eines dazu, steht sie wieder offen auf der Liste — unabhängig
-          // davon, ob die Menge gewachsen ist.
+          // Dazu, welche Gerichte die Zutat gerade verlangen. Daran — und nur
+          // daran — erkennt die Liste später ein **verschobenes** Gericht und
+          // fragt nach. Von sich aus reißt nichts mehr ein Häkchen auf.
           checkedPlan: item.checked
             ? dropNote(current.checkedPlan, item.key)
             : rememberPositions(current.checkedPlan, item.key, item.positions),
@@ -275,12 +313,10 @@ export default function ShoppingPage() {
           : `${dish.name}: Zutaten bleiben abgehakt`,
         (current) => {
           let checked = current.checked
-          let checkedAmount = current.checkedAmount
           let checkedPlan = current.checkedPlan
           for (const key of dish.keys) {
             if (wiederDrauf) {
               checked = clearMark(checked, key)
-              checkedAmount = dropNote(checkedAmount, key)
               checkedPlan = dropNote(checkedPlan, key)
             } else {
               checkedPlan = rememberPositions(
@@ -290,7 +326,7 @@ export default function ShoppingPage() {
               )
             }
           }
-          return { ...current, checked, checkedAmount, checkedPlan }
+          return { ...current, checked, checkedPlan }
         },
       )
       flash(
@@ -369,7 +405,6 @@ export default function ShoppingPage() {
         update(`${name.trim()} wieder offen`, (current) => ({
           ...current,
           checked: clearMark(current.checked, vorhanden),
-          checkedAmount: dropNote(current.checkedAmount, vorhanden),
           checkedPlan: dropNote(current.checkedPlan, vorhanden),
         }))
         setHighlight(vorhanden)
@@ -409,7 +444,7 @@ export default function ShoppingPage() {
    * am Rechner wird kopiert.
    */
   async function exportList() {
-    const text = formatShoppingListText(items, { from, to })
+    const text = formatShoppingListText(items)
     const result = await shareText({ title: 'Einkaufsliste', text })
     if (result === 'copied') flash('Liste in die Zwischenablage kopiert.')
     else if (result === 'failed') flash('Das hat leider nicht geklappt.')
@@ -424,7 +459,6 @@ export default function ShoppingPage() {
       <PageHeader
         brand
         title="Einkaufsliste"
-        subtitle={formatRange(from, to)}
         actions={
           <IconButton
             label="Liste exportieren"
@@ -804,17 +838,6 @@ function ItemRow({
           >
             {item.name}
           </span>
-          {/*
-            Der Nachschlag steht vor den Rezeptnamen: Er ist der Grund, warum
-            die Zeile überhaupt wieder oben steht, und die Zahl, die im Laden
-            gebraucht wird. `amount` daneben bleibt die Gesamtmenge.
-          */}
-          {item.remaining !== null && (
-            <span className="block truncate text-xs font-medium text-accent">
-              noch {formatAmount(item.remaining, item.unit)} — ein Rezept ist
-              dazugekommen
-            </span>
-          )}
           {item.sources.length > 1 && !item.checked && (
             <span className="block truncate text-xs text-ink-400">
               {item.sources.join(' · ')}

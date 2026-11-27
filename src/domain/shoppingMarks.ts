@@ -1,52 +1,36 @@
 import type { ISODate } from './types.ts'
-import { addDays } from './planWindow.ts'
 
 /**
- * Häkchen auf der Einkaufsliste — und wann sie verfallen.
+ * Häkchen auf der Einkaufsliste.
  *
- * **Ein Haken ist eine Notiz für einen Einkauf, keine Eigenschaft der Zutat.**
- * Früher war er unbefristet und galt, solange die Zutat überhaupt noch
- * irgendwo eingeplant war. Bei Kartoffeln und Zwiebeln heißt das praktisch für
- * immer.
+ * **Abgehakt ist abgehakt.** Eine Marke gilt, bis man sie selbst aufhebt oder
+ * der Posten die Liste verlässt, weil sein Rezept aus dem Plan genommen wurde.
+ * Sie verfällt nicht von selbst.
  *
- * Deshalb trägt jede Marke den Tag, an dem sie gesetzt wurde, und gilt eine
- * Woche. Das ist der Rhythmus, in dem eingekauft wird: Was letzte Woche schon
- * im Haus war, ist diese Woche eine offene Frage. Seit das Streichen weg ist,
- * ist der Haken der einzige Weg, einen Posten von der Liste zu bekommen — und
- * diese Frist damit das Einzige, was ihn wieder aufmacht.
+ * Hier stand einmal eine Wochenfrist, und daneben wuchsen zwei weitere Regeln,
+ * die ein Häkchen wieder aufreißen konnten. Zusammen sorgten sie dafür, dass
+ * jede Woche wieder alles offen dastand — Mehl und Öl eingeschlossen. Alle
+ * drei sind weg. Was bleibt, ist eine Liste, die man abhaken kann.
+ *
+ * Das abgelegte **Datum** bleibt trotzdem stehen: Es kostet nichts, sagt im
+ * Zweifel, wann abgehakt wurde, und so muss kein Stand auf einem Gerät
+ * umgeschrieben werden.
  */
 
 /** Schlüssel der Einkaufsliste → der Tag, an dem die Marke gesetzt wurde. */
 export type MarkMap = Record<string, ISODate>
 
-/**
- * Wie lange eine Marke gilt.
- *
- * Eine Woche, nicht ein Tag: Man schreibt die Liste nicht am Einkaufstag,
- * sondern über die Woche verteilt. Und nicht einen Monat: Dann wäre man wieder
- * bei „gilt praktisch immer".
- */
-export const MARK_DAYS = 7
-
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /**
- * Gilt die Marke heute noch?
+ * Ist der Posten abgehakt?
  *
- * Ein Datum in der **Zukunft** gilt. Das ist kein Schönheitsfehler, sondern
- * nötig: Im Haushalt hängen zwei Geräte an derselben Liste, und geht die Uhr
- * des anderen vor, dürfte eine gerade gesetzte Marke nicht sofort verfallen.
- *
- * ISO-Daten werden als Text verglichen — `'2026-10-20' < '2026-10-21'` stimmt,
- * weil Jahr, Monat und Tag in dieser Reihenfolge und mit führenden Nullen
- * dastehen. Deshalb braucht es hier keine Datumsrechnung.
+ * Ein Nachsehen, keine Rechnung. Früher stand hier ein Datumsvergleich mit
+ * allem, was dazugehört — Uhren, die auseinanderlaufen, Marken aus der
+ * Zukunft, Fristen. Das ist alles weg.
  */
-export function isMarkActive(
-  set: ISODate | undefined,
-  today: ISODate,
-): boolean {
-  if (!set || !ISO_DATE.test(set)) return false
-  return addDays(set, MARK_DAYS) > today
+export function isChecked(marks: MarkMap, key: string): boolean {
+  return typeof marks[key] === 'string'
 }
 
 /** Eine Marke setzen. Die übergebene Sammlung bleibt unberührt. */
@@ -61,29 +45,12 @@ export function clearMark(marks: MarkMap, key: string): MarkMap {
 }
 
 /**
- * Verfallene Marken wegräumen.
- *
- * Fürs Rechnen nicht nötig — `isMarkActive` übergeht sie ohnehin. Es hält nur
- * das gespeicherte Dokument klein, das sonst über Jahre mit jeder je
- * abgehakten Zutat wächst.
- */
-export function dropExpired(marks: MarkMap, today: ISODate): MarkMap {
-  const result: MarkMap = {}
-  for (const [key, set] of Object.entries(marks)) {
-    if (isMarkActive(set, today)) result[key] = set
-  }
-  return result
-}
-
-/**
  * Einen gelesenen Stand auf die Form der Marken bringen.
  *
- * Nimmt nur `{ schlüssel: 'JJJJ-MM-TT' }` an. Die **alte** Form — `checked`
- * als Zuordnung auf `true` — ergibt nichts, und das ist so gewollt: Ein Haken
- * ohne Datum stammt aus der Zeit vor dieser Regel, ist also mit Sicherheit
- * älter als eine Woche. Beim ersten Start nach dem Update steht die Liste
- * deshalb einmal wieder vollständig offen da — und genau dadurch kommen die
- * Zutaten zurück, die unterwegs verschwunden waren.
+ * Nimmt nur `{ schlüssel: 'JJJJ-MM-TT' }` an. Was kein Datum ist, fliegt raus:
+ * Ein Stand aus einer älteren Fassung oder ein halb geschriebenes Dokument
+ * darf die Liste nicht in einen Zustand bringen, den niemand erklären kann.
+ * Der betroffene Posten steht dann wieder offen da — die harmlose Richtung.
  */
 export function toMarkMap(value: unknown): MarkMap {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -94,31 +61,6 @@ export function toMarkMap(value: unknown): MarkMap {
     if (typeof set === 'string' && ISO_DATE.test(set)) result[key] = set
   }
   return result
-}
-
-/**
- * Die Menge, die beim Abhaken nötig war — neben dem Häkchen.
- *
- * Zwei Felder statt eines, weil eine `MarkMap` ein Datum trägt und sonst
- * nichts. Zusammengehalten werden sie an den drei Stellen, an denen ein
- * Häkchen entsteht, verschwindet oder verfällt; `pruneShoppingState` wirft
- * zusätzlich jede Menge weg, deren Häkchen nicht mehr da ist.
- */
-export type AmountMap = Record<string, number>
-
-/**
- * Die Menge zum Häkchen merken.
- *
- * **Ein Posten ohne Mengenangabe bekommt keinen Eintrag.** Salz hat keine Zahl,
- * die wachsen könnte, und `undefined` nähme Firestore ohnehin nicht an.
- */
-export function rememberAmount(
-  amounts: AmountMap,
-  key: string,
-  amount: number | null,
-): AmountMap {
-  if (typeof amount !== 'number' || !Number.isFinite(amount)) return amounts
-  return { ...amounts, [key]: amount }
 }
 
 /**

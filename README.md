@@ -77,57 +77,32 @@ entsprechend ein. Und ein Name, den ihr später aus der Liste streicht, bleibt a
 schon geplanten Gerichten stehen — der Plan von letzter Woche soll nicht
 rückwirkend anders lauten.
 
-**Einkaufsliste.** Ergibt sich automatisch aus den Rezepten der 12 Tage um heute
-herum, zusammengefasst und zunächst alphabetisch sortiert. Zweimal 200 g Zwiebeln
-werden zu 400 g, ein halber Liter Milch und 250 ml addieren sich zu 750 ml.
-Ihr könnt abhaken und am Griff rechts alles
-in eure Ladenreihenfolge ziehen — die merkt sich die App dann dauerhaft.
-Abgehaktes rutscht durchgestrichen unter „Erledigt" und steht dort
-alphabetisch.
+**Einkaufsliste.** Sie folgt dem Essensplan, und das ist die ganze Regel:
 
-**Ein Häkchen gilt für eine Woche.** Es ist eine Notiz für *einen* Einkauf,
-keine Eigenschaft der Zutat: Was letzte Woche schon im Haus war, ist diese
-Woche wieder eine offene Frage. Nach sieben Tagen verfällt es deshalb von
-selbst.
+> **Rezept in den Plan → Zutaten stehen auf der Liste.
+> Rezept wieder raus → Zutaten sind weg.
+> Abgehakt ist abgehakt.**
 
-**Abhaken ist der einzige Weg, einen Posten von der Liste zu bekommen.** Was
-ihr nicht braucht, weil es schon im Haus ist, hakt ihr ab wie alles andere.
-Früher gab es dafür „Brauche ich diese Woche nicht" mit einem eigenen Block
-unten — das ist weg. Eine Zutat steht auf der Liste, weil ihr Rezept im Plan
-steht; wollt ihr sie wirklich loswerden, gehört das in den Plan, nicht in die
-Liste. Eigene Posten lassen sich weiterhin löschen.
+Die Mengen werden dabei zusammengerechnet: Zweimal 200 g Zwiebeln werden zu
+400 g, ein halber Liter Milch und 250 ml addieren sich zu 750 ml. Ihr könnt
+abhaken und am Griff rechts alles in eure Ladenreihenfolge ziehen — die merkt
+sich die App dauerhaft. Abgehaktes rutscht durchgestrichen unter „Erledigt"
+und steht dort alphabetisch. Dazu könnt ihr unten eigene Posten eintippen, die
+an keinem Rezept hängen.
 
-**Ein eingeplantes Rezept bringt seine Zutaten auf die Liste. Immer.** Ein
-Häkchen merkt sich nicht nur *dass* erledigt war, sondern auch, **welche
-Gerichte** die Zutat damals verlangt haben. Kommt eines dazu, fällt das Häkchen
-und der Posten steht wieder oben — ganz gleich, wie die Mengen stehen.
+**Ein Häkchen verfällt nicht.** Es bleibt, bis ihr es selbst wieder wegnehmt —
+oder bis das Rezept aus dem Plan fliegt, dann verschwindet der Posten samt
+Häkchen. Wird dasselbe Rezept später neu eingeplant, steht die Zutat wieder
+offen da.
 
-Das ist wichtiger, als es klingt. Vorher verglich die App nur Mengen, und
-„500 g gebraucht, 500 g abgehakt" hieß: alles erledigt. Dass die gekauften
-Nudeln zwischendurch gegessen worden waren, konnte eine Menge nicht wissen —
-der Plan weiß es. Zutaten sind deshalb schon lautlos auf der Liste gefehlt.
+**Es gibt kein Zeitfenster.** Was im Plan steht, zählt — ob für morgen oder in
+sechs Wochen, ob gestern oder letzten Monat.
 
-Daneben zählt weiter die Menge: Wächst sie, weil die Portionen steigen oder
-sich ein Rezept ändert, steht der Posten ebenfalls wieder oben, mit dem Zusatz
-„noch 500 g". Die große Zahl ist die Gesamtmenge, die kleine die, die man im
-Laden braucht. Abgezogen wird nur, wenn kein Gericht aus dem Plan verschwunden
-ist — sonst wurde der Einkauf vermutlich verbraucht, und dann steht die volle
-Menge da.
-
-Ein Gericht, das **nur wegfällt**, lässt die Häkchen in Ruhe: gegessen oder
-abbestellt, gekauft ist es trotzdem. Zutaten ohne Mengenangabe (Salz) bleiben
-ebenfalls abgehakt, solange kein neues Gericht dazukommt.
-
-**Ein Gericht weiterschieben: lange drücken.** Ein halbsekündiger Druck auf
-ein belegtes Feld öffnet „Wohin damit?" — eine Liste der nächsten vierzehn
-Tage mit beiden Mahlzeiten; ein Tipp, und das Gericht liegt dort. Liegt mehr
-als eines auf dem Platz, wird vorher gefragt, welches gemeint ist. Der **kurze**
-Tipp öffnet weiterhin das Feld zum Bearbeiten, und auf einem leeren Feld tut
-der lange Druck nichts.
-
-Gezogen wird dabei nicht: Der Plan scrollt über Monate, und ein Gericht mit dem
-Finger von heute auf nächsten Montag zu ziehen hieße, dabei zu scrollen. Die
-Liste trifft jeden Platz mit einem Tipp.
+Hier standen einmal drei Regeln mehr: ein Fenster von zwölf Tagen, eine
+Sieben-Tage-Frist für Häkchen, und ein automatisches Wiederaufmachen, sobald
+ein neu eingeplantes Rezept dieselbe Zutat brauchte. Jede war für sich
+begründet; zusammen sorgten sie dafür, dass jede Woche wieder alles offen
+dastand und abgehakt werden wollte. Alle drei sind weg.
 
 **Verschoben? Dann fragt die Einkaufsliste nach.** Ein Gericht, das von einem Tag auf
 einen anderen wandert, sieht für die App genauso aus wie eines, das gegessen

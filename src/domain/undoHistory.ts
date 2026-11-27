@@ -46,7 +46,7 @@ export function pushEntry(
  *
  * Gebraucht für die Frage „hat das jemand **anderes** geändert?". Ein
  * schlichtes `JSON.stringify` taugt dafür nicht: Die Reihenfolge der Schlüssel
- * in `checked`, `checkedAmount` und `overrides` kann nach dem Weg durch Firestore
+ * in `checked`, `checkedPlan` und `overrides` kann nach dem Weg durch Firestore
  * eine andere sein als beim Hinschreiben, und dann hielte man das eigene Echo
  * für eine fremde Änderung.
  *
@@ -56,7 +56,6 @@ export function pushEntry(
 export function canonical(state: ShoppingState): string {
   return JSON.stringify({
     checked: sortedEntries(state.checked),
-    checkedAmount: sortedEntries(state.checkedAmount),
     checkedPlan: sortedEntries(state.checkedPlan),
     overrides: sortedEntries(state.overrides),
     manual: state.manual.map((entry) => [

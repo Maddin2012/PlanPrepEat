@@ -1,11 +1,7 @@
 import type { ShoppingItem } from './types.ts'
 import { formatAmount } from './units.ts'
-import { formatRange } from './planWindow.ts'
 
 export interface ExportOptions {
-  /** Zeitraum der Liste, kommt als Überschrift in die Notiz. */
-  from?: string
-  to?: string
   /** Bereits Abgehaktes mitschicken? Standard: nein. */
   includeChecked?: boolean
 }
@@ -26,10 +22,9 @@ export function formatShoppingListText(
     ? items
     : items.filter((item) => !item.checked)
 
-  const heading =
-    options.from && options.to
-      ? `Einkaufsliste ${formatRange(options.from, options.to)}`
-      : 'Einkaufsliste'
+  // Ohne Zeitfenster hat die Liste keinen Zeitraum mehr, den man in die
+  // Überschrift schreiben könnte — sie ist der Plan, nicht eine Woche daraus.
+  const heading = 'Einkaufsliste'
 
   if (visible.length === 0) {
     return `${heading}\n\n(nichts offen)`
