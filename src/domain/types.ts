@@ -1,6 +1,6 @@
 import { toPeople } from './people.ts'
 import { orderKey } from './shoppingKeys.ts'
-import { toMarkMap, type MarkMap } from './shoppingMarks.ts'
+import { RULES_PERMANENT, toMarkMap, type MarkMap } from './shoppingMarks.ts'
 
 /** Datum im Format YYYY-MM-DD, immer als lokales Kalenderdatum gemeint. */
 export type ISODate = string
@@ -181,7 +181,10 @@ export interface ManualItem {
 export interface ShoppingState {
   /**
    * Abgehakte Posten: Schlüssel (siehe `shoppingKey()`) → der Tag, an dem das
-   * Häkchen gesetzt wurde. Es gilt eine Woche, siehe `shoppingMarks.ts`.
+   * Häkchen gesetzt wurde.
+   *
+   * **Abgehakt ist abgehakt** — das Datum ist nur noch eine Notiz, kein
+   * Verfallsdatum. Siehe `shoppingMarks.ts`.
    */
   checked: MarkMap
   /**
@@ -198,6 +201,16 @@ export interface ShoppingState {
   /** Von Hand korrigierte Mengen, überschreiben den berechneten Wert. */
   overrides: Record<string, number>
   manual: ManualItem[]
+  /**
+   * Unter welcher Fassung der Regeln die Häkchen gesetzt wurden.
+   *
+   * **Fehlt sie, stammt der Stand aus der Zeit der Wochenfrist.** Die Häkchen
+   * darin wurden mit dem Versprechen „gilt sieben Tage" gesetzt; seit das
+   * Abhaken unbefristet gilt, würden sie für immer stehen bleiben und jede
+   * neu eingeplante Zutat gleich wieder verschlucken. `retireWeeklyMarks`
+   * räumt sie einmalig auf und trägt dann diese Zahl ein.
+   */
+  rulesVersion?: number
   /**
    * Die **Ladenreihenfolge**: die Runde durch den Laden, so wie man sie geht.
    *
@@ -242,6 +255,8 @@ export const emptyShoppingState = (): ShoppingState => ({
   checkedPlan: {},
   overrides: {},
   manual: [],
+  // Ein frischer Stand hat nichts zu migrieren.
+  rulesVersion: RULES_PERMANENT,
   storeOrder: [],
 })
 
@@ -261,6 +276,12 @@ export function normalizeShoppingState(value: unknown): ShoppingState {
 
   return {
     checked: toMarkMap(value.checked),
+    // Fehlt die Zahl oder ist sie Unsinn, zählt der Stand als „aus der Zeit
+    // der Wochenfrist" und wird einmalig aufgeräumt.
+    rulesVersion:
+      typeof value.rulesVersion === 'number' && Number.isFinite(value.rulesVersion)
+        ? value.rulesVersion
+        : undefined,
     // Fehlt das Feld, ist zu den vorhandenen Häkchen unbekannt, welche
     // Gerichte dahinterstanden — dann bleiben sie stehen. Nur Listen aus
     // Zeichenketten zählen; alles andere wäre beim Vergleichen Zufall.

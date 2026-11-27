@@ -1,6 +1,11 @@
 [
   {
     "datum": "2026-11-27",
+    "art": "fehler",
+    "text": "Nach dem letzten Update kamen die Zutaten eines neu eingeplanten Rezepts nicht mehr oben auf der Liste an, sondern standen sofort abgehakt unten unter \u201eErledigt\u201c. Grund: Die H\u00e4kchen auf deinem Ger\u00e4t stammten noch aus der Zeit, als sie nach sieben Tagen von selbst verfielen \u2014 seit der Umstellung galten sie f\u00fcr immer. Beim ersten \u00d6ffnen r\u00e4umt die App diese alten H\u00e4kchen jetzt einmalig auf: Was du in den letzten Tagen abgehakt hast, bleibt abgehakt, \u00e4lteres f\u00e4llt weg und steht wieder offen da."
+  },
+  {
+    "datum": "2026-11-27",
     "art": "besser",
     "text": "Die Einkaufsliste folgt jetzt einfach dem Essensplan. Rezept eingeplant \u2192 Zutaten stehen drauf. Rezept wieder rausgenommen \u2192 Zutaten sind weg. Abgehakt ist abgehakt und bleibt es, bis du das H\u00e4kchen selbst wieder wegnimmst. Mengen werden weiter zusammengerechnet, die Ladenreihenfolge bleibt, und beim Verschieben eines Gerichts wird weiter nachgefragt."
   },

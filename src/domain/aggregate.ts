@@ -435,6 +435,11 @@ export function pruneShoppingState(
     checkedPlan: pickKeys(state.checkedPlan, (key) => key in checked),
     overrides: pickKeys(state.overrides, isLive),
     manual: state.manual,
+    // Muss mit: Der Zustand wird hier neu zusammengesetzt, und ohne diese
+    // Zeile verlöre er bei jedem Schreiben die Fassung — die einmalige
+    // Umstellung der alten Häkchen liefe dann bei jedem Start wieder an und
+    // hätte die Wochenfrist faktisch nie abgeschafft.
+    rulesVersion: state.rulesVersion,
     storeOrder: capStoreOrder(state.storeOrder.filter(keepsPlace)),
   }
 }

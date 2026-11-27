@@ -48,6 +48,7 @@ import {
 import {
   clearMark,
   dropNote,
+  retireWeeklyMarks,
   rememberPositions,
   setMark,
 } from '../../domain/shoppingMarks.ts'
@@ -170,13 +171,20 @@ export default function ShoppingPage() {
    * man im **Essensplan** aus dem Plan — da passiert hier nichts, und das
    * Häkchen blieb liegen.
    *
+   * Hier läuft auch die einmalige Umstellung der alten Häkchen — siehe
+   * `retireWeeklyMarks`. Dieselben Wächter, dieselbe Schreibstelle.
+   *
    * **Die Wächter sind der heikle Teil.** Solange die Daten noch unterwegs
    * sind, ist der Plan leer, und ein Aufräumen gegen einen leeren Plan würde
    * jedes Häkchen wegwerfen. Deshalb erst, wenn alle drei Bestände da sind.
    */
   useEffect(() => {
     if (stateLoading || slotsLoading || recipesLoading) return
-    const sauber = pruneShoppingState(state, liveShoppingKeys(planned))
+    // Erst die Altlast, dann das Aufräumen: `retireWeeklyMarks` wirft die
+    // Häkchen weg, die noch unter der Wochenfrist gesetzt wurden, und
+    // `pruneShoppingState` alles, dessen Rezept nicht mehr im Plan steht.
+    const umgestellt = retireWeeklyMarks(state, todayISO())
+    const sauber = pruneShoppingState(umgestellt, liveShoppingKeys(planned))
     if (canonical(sauber) === canonical(state)) return
     // Das eigene Echo anmelden, sonst hielte die Seite diese Aufräumaktion für
     // eine fremde Änderung und würfe den Rückgängig-Stapel weg.

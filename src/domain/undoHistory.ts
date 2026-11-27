@@ -57,6 +57,9 @@ export function canonical(state: ShoppingState): string {
   return JSON.stringify({
     checked: sortedEntries(state.checked),
     checkedPlan: sortedEntries(state.checkedPlan),
+    // Gehört dazu, sonst gilt ein Stand, in dem sich nur die Fassung geändert
+    // hat, als unverändert — und die Umstellung würde nie gespeichert.
+    rulesVersion: state.rulesVersion,
     overrides: sortedEntries(state.overrides),
     manual: state.manual.map((entry) => [
       entry.id,

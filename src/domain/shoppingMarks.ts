@@ -1,4 +1,5 @@
-import type { ISODate } from './types.ts'
+import type { ISODate, ShoppingState } from './types.ts'
+import { addDays } from './planWindow.ts'
 
 /**
  * Häkchen auf der Einkaufsliste.
@@ -93,4 +94,52 @@ export function rememberPositions(
 ): Record<string, string[]> {
   if (positions.length === 0) return dropNote(plan, key)
   return { ...plan, [key]: [...positions] }
+}
+
+/**
+ * Die Fassung der Regeln, unter der ein Häkchen unbefristet gilt.
+ *
+ * Steht im abgelegten Stand. Fehlt sie, stammt er aus der Zeit der
+ * Wochenfrist — siehe `retireWeeklyMarks`.
+ */
+export const RULES_PERMANENT = 2
+
+/** Nur noch für die einmalige Umstellung; die Frist selbst gibt es nicht mehr. */
+const WEEKLY_MARK_DAYS = 7
+
+/**
+ * Häkchen aus der Zeit der Wochenfrist einmalig aufräumen.
+ *
+ * **Warum das nötig ist.** Bis zur Umstellung galt ein Häkchen sieben Tage und
+ * verfiel dann. Seit „abgehakt ist abgehakt" verfällt keines mehr — auch die
+ * nicht, die vorher gesetzt wurden. Ein halbes Jahr alte Marken hätten damit
+ * plötzlich ewig gegolten: Ein frisch eingeplantes Rezept brachte seine
+ * Zutaten auf die Liste, aber sofort abgehakt und unten im Erledigt-Block.
+ * Von oben sah es aus, als käme gar nichts mehr rein.
+ *
+ * **Die Regel hier ist keine Rückkehr zur Frist.** Jede Marke wurde unter dem
+ * Versprechen „gilt sieben Tage" gesetzt; dieses Versprechen wird ein letztes
+ * Mal eingelöst und dann vergessen. Was in den letzten Tagen abgehakt wurde,
+ * bleibt also stehen — es liegt ja wirklich im Schrank.
+ *
+ * Läuft gefahrlos mehrfach: Ist die Fassung eingetragen, kommt der Zustand
+ * unverändert zurück.
+ */
+export function retireWeeklyMarks(
+  state: ShoppingState,
+  today: ISODate,
+): ShoppingState {
+  if ((state.rulesVersion ?? 1) >= RULES_PERMANENT) return state
+
+  const checked: MarkMap = {}
+  for (const [key, gesetzt] of Object.entries(state.checked)) {
+    if (addDays(gesetzt, WEEKLY_MARK_DAYS) > today) checked[key] = gesetzt
+  }
+
+  const checkedPlan: Record<string, string[]> = {}
+  for (const [key, positionen] of Object.entries(state.checkedPlan)) {
+    if (key in checked) checkedPlan[key] = positionen
+  }
+
+  return { ...state, checked, checkedPlan, rulesVersion: RULES_PERMANENT }
 }

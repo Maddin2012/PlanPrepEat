@@ -95,6 +95,11 @@ oder bis das Rezept aus dem Plan fliegt, dann verschwindet der Posten samt
 Häkchen. Wird dasselbe Rezept später neu eingeplant, steht die Zutat wieder
 offen da.
 
+Häkchen aus der Zeit davor, als sie noch nach sieben Tagen verfielen, hat die
+App beim ersten Start **einmalig** nach genau dieser alten Frist aufgeräumt.
+Ohne das hätten sie plötzlich ewig gegolten und jede neu eingeplante Zutat
+gleich wieder in den Erledigt-Block gezogen.
+
 **Es gibt kein Zeitfenster.** Was im Plan steht, zählt — ob für morgen oder in
 sechs Wochen, ob gestern oder letzten Monat.
 
