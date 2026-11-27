@@ -48,7 +48,7 @@ import {
 import {
   clearMark,
   dropNote,
-  retireWeeklyMarks,
+  migrateChecks,
   rememberPositions,
   setMark,
 } from '../../domain/shoppingMarks.ts'
@@ -64,9 +64,10 @@ import {
 import { UNIT_LABELS, UNIT_ORDER, formatAmount } from '../../domain/units.ts'
 import { formatShoppingListText } from '../../domain/exportList.ts'
 import {
+  CALENDAR_FUTURE_DAYS,
   MEAL_LABELS,
   WEEKDAY_LONG,
-  calendarRange,
+  addDays,
   fromISODate,
   parseSlotKey,
   todayISO,
@@ -115,17 +116,23 @@ export default function ShoppingPage() {
   const repository = useRepository()
 
   /*
-   * **Kein Zeitfenster mehr.** Hier standen einmal zwölf Tage — drei zurück,
-   * acht voraus —, und was außerhalb lag, fehlte auf der Liste. Zusammen mit
-   * der Wochenfrist und dem Wiederaufreißen durch neue Gerichte ergab das eine
-   * Liste, die niemand mehr vorhersagen konnte.
+   * **Ab heute, nach vorn ohne Grenze.**
    *
-   * Jetzt gilt der Plan, und zwar ganz: Was eingeplant ist, steht auf der
-   * Liste; was aus dem Plan fliegt, verschwindet. Genommen wird derselbe
-   * Bereich, den der Essensplan ohnehin lädt — weiter reicht der Plan selbst
-   * nicht, ohne dass man ihn von Hand verlängert.
+   * Hier standen einmal zwölf Tage — drei zurück, acht voraus. Die acht waren
+   * das Ärgernis: Ein Rezept weiter vorn im Plan tauchte auf der Liste
+   * schlicht nicht auf. Danach galt gar keine Grenze mehr, und das war die
+   * andere Übertreibung: Ein halbes Jahr alte Gerichte standen weiter auf der
+   * Liste, nichts fiel je heraus, und die Häkchen wuchsen ins Unendliche.
+   *
+   * Jetzt zählt, was noch kommt. Nach hinten gar nichts: Gekocht ist gekocht,
+   * dafür braucht niemand mehr einzukaufen. Nach vorn so weit, wie der Plan
+   * überhaupt reicht. Der Essensplan selbst bleibt davon unberührt — er zeigt
+   * weiter alle vergangenen Tage, er ist Martins Gedächtnis.
    */
-  const { from, to } = useMemo(() => calendarRange(), [])
+  const { from, to } = useMemo(() => {
+    const heute = todayISO()
+    return { from: heute, to: addDays(heute, CALENDAR_FUTURE_DAYS) }
+  }, [])
 
   const { data: slots, loading: slotsLoading } = useSlots(from, to)
   const { data: recipeList, loading: recipesLoading } = useRecipes()
@@ -171,8 +178,8 @@ export default function ShoppingPage() {
    * man im **Essensplan** aus dem Plan — da passiert hier nichts, und das
    * Häkchen blieb liegen.
    *
-   * Hier läuft auch die einmalige Umstellung der alten Häkchen — siehe
-   * `retireWeeklyMarks`. Dieselben Wächter, dieselbe Schreibstelle.
+   * Hier läuft auch die einmalige Leerung alter Häkchen — siehe
+   * `migrateChecks`. Dieselben Wächter, dieselbe Schreibstelle.
    *
    * **Die Wächter sind der heikle Teil.** Solange die Daten noch unterwegs
    * sind, ist der Plan leer, und ein Aufräumen gegen einen leeren Plan würde
@@ -180,10 +187,10 @@ export default function ShoppingPage() {
    */
   useEffect(() => {
     if (stateLoading || slotsLoading || recipesLoading) return
-    // Erst die Altlast, dann das Aufräumen: `retireWeeklyMarks` wirft die
-    // Häkchen weg, die noch unter der Wochenfrist gesetzt wurden, und
-    // `pruneShoppingState` alles, dessen Rezept nicht mehr im Plan steht.
-    const umgestellt = retireWeeklyMarks(state, todayISO())
+    // Erst die Altlast, dann das Aufräumen: `migrateChecks` leert die Häkchen
+    // eines alten Standes einmalig, und `pruneShoppingState` wirft alles weg,
+    // dessen Rezept nicht mehr im Plan steht.
+    const umgestellt = migrateChecks(state)
     const sauber = pruneShoppingState(umgestellt, liveShoppingKeys(planned))
     if (canonical(sauber) === canonical(state)) return
     // Das eigene Echo anmelden, sonst hielte die Seite diese Aufräumaktion für

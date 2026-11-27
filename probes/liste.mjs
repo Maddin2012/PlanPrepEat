@@ -7,10 +7,15 @@
  * > Einkaufsliste. Wenn ich die Sachen abstreiche, sind sie abgestrichen. […]
  * > Das ist einfach nur, dass da eine Liste ist, die ich abhaken kann."
  *
- * **Prüfung 4 ist die entscheidende:** Ein drittes Gericht mit derselben
- * Zutat darf das Häkchen nicht aufreißen. Genau das tat der vorige Stand, und
- * zwar bei jedem einzelnen neu eingeplanten Gericht — bei fünf Gerichten pro
- * Woche stand jede Zutat mehrfach wieder offen da.
+ * **Prüfung 4 ist die entscheidende:** Ein drittes Gericht mit derselben Zutat
+ * holt sie zurück nach oben. Das ist Martins zweimal gestellte Forderung —
+ * „Rezept einplanen, Zutaten auf die Liste". Hier stand einmal das Gegenteil:
+ * Ein Zwischenstand ließ jedes Häkchen unantastbar liegen, und weil außerdem
+ * keine Zeitgrenze mehr galt, wuchs die Erledigt-Liste auf 132 Posten an, die
+ * jede neue Zutat verschluckten.
+ *
+ * **Prüfung 7** hält die Gegenseite fest: Was in der Vergangenheit liegt, ist
+ * gekocht und gehört nicht mehr auf den Einkaufszettel.
  */
 
 import {
@@ -110,18 +115,36 @@ notiz('nach dem Abhaken', abgehakt)
 pruefe('abgehakt rutscht die Zeile unter „Erledigt"',
   abgehakt?.abgehakt === true && abgehakt?.offen === false, abgehakt)
 
-// === 4 · Abgehakt bleibt abgehakt ========================================
+// === 4 · Ein neues Gericht holt die Zutat zurück ==========================
 /*
- * Der Kern. Ein drittes Gericht mit Nudeln darf nichts aufreißen.
+ * Der Kern. Für die Lasagne müssen nochmal Nudeln gekauft werden — die 800 g
+ * von vorhin liegen schon im Wagen.
  */
 await einplanen(page, 'Lasagne')
 await zumReiter(page, 'Einkauf')
 
 const nachDrittem = await zeile('Nudeln')
 notiz('nachdem ein drittes Nudelgericht dazukam', nachDrittem)
-pruefe('abgehakt bleibt abgehakt',
-  nachDrittem?.abgehakt === true && nachDrittem?.offen === false, nachDrittem)
-pruefe('die Menge wächst trotzdem mit', nachDrittem?.menge === '1,2 kg', nachDrittem)
+pruefe('die Zutat steht wieder offen oben — Martins Forderung',
+  nachDrittem?.abgehakt === false && nachDrittem?.offen === true, nachDrittem)
+pruefe('und die Menge wächst mit', nachDrittem?.menge === '1,2 kg', nachDrittem)
+
+// === 4b · Ohne neues Gericht bleibt es liegen =============================
+/*
+ * Die Gegenseite. Ohne sie wäre die alte Plage zurück, bei der jede Woche
+ * wieder alles offen dastand.
+ */
+await umhaken('Nudeln')
+await abbruch(page)
+await zumReiter(page, 'Essensplan')
+await zumReiter(page, 'Einkauf')
+
+const ohneNeues = await zeile('Nudeln')
+notiz('abgehakt, danach nur hin- und hergeblättert', ohneNeues)
+pruefe('ohne neues Gericht bleibt abgehakt abgehakt',
+  ohneNeues?.abgehakt === true && ohneNeues?.offen === false, ohneNeues)
+await umhaken('Nudeln')
+await abbruch(page)
 
 await page.screenshot({
   path: new URL('111-liste.png', import.meta.url).pathname,
@@ -145,6 +168,39 @@ const wieder = await zeile('Nudeln')
 notiz('nach dem erneuten Einplanen', wieder)
 pruefe('neu eingeplant steht die Zutat wieder offen da',
   wieder?.offen === true && wieder?.abgehakt === false, wieder)
+
+// === 7 · Was in der Vergangenheit liegt, ist gekocht ======================
+/*
+ * Ein vergangenes Gericht gehört nicht auf den Einkaufszettel — dafür hat
+ * niemand mehr einzukaufen. Über die Oberfläche lässt sich nichts in die
+ * Vergangenheit legen (der Tagwähler beginnt bei heute), deshalb wird der
+ * eingeplante Termin in der Ablage um einen Tag zurückgedreht. Das ist
+ * derselbe Weg, den auch `altehaken.mjs` geht: ein echter Stand, kein
+ * nachgebauter. Gegen den vorigen Stand ist diese Prüfung rot — der rechnete
+ * dreißig Tage rückwärts mit.
+ */
+await page.evaluate(() => {
+  const alles = JSON.parse(localStorage.getItem('rezeptbuch:probe'))
+  const gestern = new Date()
+  gestern.setDate(gestern.getDate() - 1)
+  const iso = gestern.toISOString().slice(0, 10)
+  alles.slots = alles.slots.map(([schluessel, eintraege]) => [
+    `${iso}${schluessel.slice(schluessel.indexOf('_'))}`,
+    eintraege,
+  ])
+  localStorage.setItem('rezeptbuch:probe', JSON.stringify(alles))
+})
+await page.reload()
+await page.waitForTimeout(1400)
+await abbruch(page)
+await zumReiter(page, 'Einkauf')
+
+notiz('nachdem das Gericht auf gestern liegt', {
+  zeilen: await zeilen(),
+  nudeln: await zeile('Nudeln'),
+})
+pruefe('ein vergangenes Gericht steht nicht mehr auf der Liste',
+  (await zeile('Nudeln')) === null, await zeile('Nudeln'))
 
 await browser.close()
 schluss()

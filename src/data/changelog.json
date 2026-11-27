@@ -2,6 +2,16 @@
   {
     "datum": "2026-11-27",
     "art": "fehler",
+    "text": "Deine Liste zeigte „Erledigt (132)“ und darüber nichts — ein halbes Jahr abgehakte Zutaten, eingefroren, und jede neu eingeplante steckte schon darin. **Beim nächsten Öffnen sind alle Häkchen weg.** Sauberer Anfang: Was ab heute im Essensplan steht, erscheint offen auf der Liste. Das kann einmalig eine längere Liste sein. Danach bleibt sie kurz, denn vergangene Tage zählen nicht mehr mit — gekocht ist gekocht, dafür muss niemand mehr einkaufen. Der Essensplan selbst bleibt unverändert, mit allen alten Tagen."
+  },
+  {
+    "datum": "2026-11-27",
+    "art": "besser",
+    "text": "**Planst du ein Rezept ein, kommen seine Zutaten oben auf die Liste — auch wenn du sie vorher schon abgehakt hattest.** Das ist die Regel, die du zweimal eingefordert hast, und sie ist wieder da. Alles andere bleibt: Abgehakt ist abgehakt, solange nichts Neues dazukommt; nimmst du ein Rezept aus dem Plan, verschwinden seine Zutaten; Mengen werden zusammengerechnet; die Ladenreihenfolge bleibt stehen; beim Verschieben wird nachgefragt. Ein verschobenes Gericht zählt dabei nicht als neues. Die Siebentage-Frist für Häkchen kommt nicht zurück — die war das eigentliche Ärgernis. Damit stimmen die drei Einträge von heute Nachmittag nicht mehr."
+  },
+  {
+    "datum": "2026-11-27",
+    "art": "fehler",
     "text": "Nach dem letzten Update kamen die Zutaten eines neu eingeplanten Rezepts nicht mehr oben auf der Liste an, sondern standen sofort abgehakt unten unter \u201eErledigt\u201c. Grund: Die H\u00e4kchen auf deinem Ger\u00e4t stammten noch aus der Zeit, als sie nach sieben Tagen von selbst verfielen \u2014 seit der Umstellung galten sie f\u00fcr immer. Beim ersten \u00d6ffnen r\u00e4umt die App diese alten H\u00e4kchen jetzt einmalig auf: Was du in den letzten Tagen abgehakt hast, bleibt abgehakt, \u00e4lteres f\u00e4llt weg und steht wieder offen da."
   },
   {

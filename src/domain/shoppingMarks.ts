@@ -1,17 +1,18 @@
 import type { ISODate, ShoppingState } from './types.ts'
-import { addDays } from './planWindow.ts'
 
 /**
  * Häkchen auf der Einkaufsliste.
  *
- * **Abgehakt ist abgehakt.** Eine Marke gilt, bis man sie selbst aufhebt oder
- * der Posten die Liste verlässt, weil sein Rezept aus dem Plan genommen wurde.
- * Sie verfällt nicht von selbst.
+ * **Abgehakt ist abgehakt — bis ein neues Gericht die Zutat wieder braucht.**
+ * Eine Marke verfällt nicht von selbst. Sie geht in genau drei Fällen: Man
+ * hebt sie selbst auf; der Posten verlässt die Liste, weil sein Rezept aus
+ * dem Plan genommen wurde; oder seit dem Abhaken ist eine neue Stelle im Plan
+ * dazugekommen, die diese Zutat braucht (siehe `hasNewDish` in `aggregate.ts`).
  *
- * Hier stand einmal eine Wochenfrist, und daneben wuchsen zwei weitere Regeln,
- * die ein Häkchen wieder aufreißen konnten. Zusammen sorgten sie dafür, dass
- * jede Woche wieder alles offen dastand — Mehl und Öl eingeschlossen. Alle
- * drei sind weg. Was bleibt, ist eine Liste, die man abhaken kann.
+ * Der dritte Fall ist der, den Martin zweimal eingefordert hat: Rezept
+ * einplanen → Zutaten stehen oben. Unbenutzbar war er früher nur **zusammen**
+ * mit einer Wochenfrist, die daneben jede Woche ohnehin alles aufriss, Mehl
+ * und Öl eingeschlossen. Die Frist ist weg und bleibt weg.
  *
  * Das abgelegte **Datum** bleibt trotzdem stehen: Es kostet nichts, sagt im
  * Zweifel, wann abgehakt wurde, und so muss kein Stand auf einem Gerät
@@ -97,49 +98,37 @@ export function rememberPositions(
 }
 
 /**
- * Die Fassung der Regeln, unter der ein Häkchen unbefristet gilt.
- *
- * Steht im abgelegten Stand. Fehlt sie, stammt er aus der Zeit der
- * Wochenfrist — siehe `retireWeeklyMarks`.
+ * Die Fassung der Regeln, unter der die Häkchen im abgelegten Stand gesetzt
+ * wurden. Liegt eine kleinere Zahl ab (oder gar keine), wird einmalig
+ * aufgeräumt — siehe `migrateChecks`.
  */
-export const RULES_PERMANENT = 2
-
-/** Nur noch für die einmalige Umstellung; die Frist selbst gibt es nicht mehr. */
-const WEEKLY_MARK_DAYS = 7
+export const RULES_VERSION = 3
 
 /**
- * Häkchen aus der Zeit der Wochenfrist einmalig aufräumen.
+ * Die Häkchen eines alten Standes einmalig wegräumen.
  *
- * **Warum das nötig ist.** Bis zur Umstellung galt ein Häkchen sieben Tage und
- * verfiel dann. Seit „abgehakt ist abgehakt" verfällt keines mehr — auch die
- * nicht, die vorher gesetzt wurden. Ein halbes Jahr alte Marken hätten damit
- * plötzlich ewig gegolten: Ein frisch eingeplantes Rezept brachte seine
- * Zutaten auf die Liste, aber sofort abgehakt und unten im Erledigt-Block.
- * Von oben sah es aus, als käme gar nichts mehr rein.
+ * **Warum.** Martins Liste zeigte „Erledigt (132)" und darüber nichts: ein
+ * halbes Jahr Kochgeschichte, abgehakt und für immer festgefroren. Jedes neu
+ * eingeplante Rezept brachte seine Zutaten zwar auf die Liste, aber sofort
+ * abgehakt und unten im Erledigt-Block. Von oben sah es aus, als käme gar
+ * nichts mehr rein.
  *
- * **Die Regel hier ist keine Rückkehr zur Frist.** Jede Marke wurde unter dem
- * Versprechen „gilt sieben Tage" gesetzt; dieses Versprechen wird ein letztes
- * Mal eingelöst und dann vergessen. Was in den letzten Tagen abgehakt wurde,
- * bleibt also stehen — es liegt ja wirklich im Schrank.
+ * Zustande kam das in zwei Schritten, beide hier verursacht: Erst fiel die
+ * Wochenfrist, unter der jene Marken gesetzt worden waren — ohne sie galten
+ * sie unbefristet weiter. Dann fiel jede Zeitgrenze der Liste, womit nichts
+ * mehr von selbst herausfiel. Ein Versuch, das mit einer letzten Siebentage-
+ * Nachfrist zu heilen, griff ins Leere: Die App hatte abgelaufene Marken
+ * vorher schon bei jedem Speichern weggeräumt, also **war keine** älter als
+ * eine Woche, und die Umstellung entfernte so gut wie nichts.
  *
- * Läuft gefahrlos mehrfach: Ist die Fassung eingetragen, kommt der Zustand
- * unverändert zurück.
+ * Deshalb hier der klare Schnitt, den Martin ausdrücklich gewählt hat: Beim
+ * ersten Start sind alle Häkchen weg. Was ab heute im Plan steht, erscheint
+ * offen — ein sauberer Anfang statt eines Archivs.
+ *
+ * Läuft gefahrlos mehrfach: Ist die Fassung eingetragen, kommt **derselbe**
+ * Zustand zurück, nicht nur ein gleicher.
  */
-export function retireWeeklyMarks(
-  state: ShoppingState,
-  today: ISODate,
-): ShoppingState {
-  if ((state.rulesVersion ?? 1) >= RULES_PERMANENT) return state
-
-  const checked: MarkMap = {}
-  for (const [key, gesetzt] of Object.entries(state.checked)) {
-    if (addDays(gesetzt, WEEKLY_MARK_DAYS) > today) checked[key] = gesetzt
-  }
-
-  const checkedPlan: Record<string, string[]> = {}
-  for (const [key, positionen] of Object.entries(state.checkedPlan)) {
-    if (key in checked) checkedPlan[key] = positionen
-  }
-
-  return { ...state, checked, checkedPlan, rulesVersion: RULES_PERMANENT }
+export function migrateChecks(state: ShoppingState): ShoppingState {
+  if ((state.rulesVersion ?? 1) >= RULES_VERSION) return state
+  return { ...state, checked: {}, checkedPlan: {}, rulesVersion: RULES_VERSION }
 }

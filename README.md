@@ -81,7 +81,7 @@ rückwirkend anders lauten.
 
 > **Rezept in den Plan → Zutaten stehen auf der Liste.
 > Rezept wieder raus → Zutaten sind weg.
-> Abgehakt ist abgehakt.**
+> Abgehakt ist abgehakt — bis ein neues Gericht die Zutat wieder braucht.**
 
 Die Mengen werden dabei zusammengerechnet: Zweimal 200 g Zwiebeln werden zu
 400 g, ein halber Liter Milch und 250 ml addieren sich zu 750 ml. Ihr könnt
@@ -90,24 +90,26 @@ sich die App dauerhaft. Abgehaktes rutscht durchgestrichen unter „Erledigt"
 und steht dort alphabetisch. Dazu könnt ihr unten eigene Posten eintippen, die
 an keinem Rezept hängen.
 
-**Ein Häkchen verfällt nicht.** Es bleibt, bis ihr es selbst wieder wegnehmt —
-oder bis das Rezept aus dem Plan fliegt, dann verschwindet der Posten samt
-Häkchen. Wird dasselbe Rezept später neu eingeplant, steht die Zutat wieder
-offen da.
+**Ein Häkchen verfällt nicht von selbst.** Es geht in genau drei Fällen: Ihr
+nehmt es selbst wieder weg; das Rezept fliegt aus dem Plan, dann verschwindet
+der Posten samt Häkchen; oder es kommt ein Gericht in den Plan, das diese
+Zutat braucht — dann steht sie wieder offen oben, denn dafür muss ja noch
+eingekauft werden. Ein bloß **verschobenes** Gericht zählt dabei nicht als
+neues; da fragt die App stattdessen nach (siehe unten).
 
-Häkchen aus der Zeit davor, als sie noch nach sieben Tagen verfielen, hat die
-App beim ersten Start **einmalig** nach genau dieser alten Frist aufgeräumt.
-Ohne das hätten sie plötzlich ewig gegolten und jede neu eingeplante Zutat
-gleich wieder in den Erledigt-Block gezogen.
+**Die Liste rechnet ab heute, nach vorn ohne Grenze.** Was in sechs Wochen im
+Plan steht, zählt mit. Was gestern war, nicht — gekocht ist gekocht. Der
+Essensplan selbst bleibt davon unberührt und zeigt weiter alle vergangenen
+Tage.
 
-**Es gibt kein Zeitfenster.** Was im Plan steht, zählt — ob für morgen oder in
-sechs Wochen, ob gestern oder letzten Monat.
-
-Hier standen einmal drei Regeln mehr: ein Fenster von zwölf Tagen, eine
-Sieben-Tage-Frist für Häkchen, und ein automatisches Wiederaufmachen, sobald
-ein neu eingeplantes Rezept dieselbe Zutat brauchte. Jede war für sich
-begründet; zusammen sorgten sie dafür, dass jede Woche wieder alles offen
-dastand und abgehakt werden wollte. Alle drei sind weg.
+Beides ist über zwei Umwege entstanden, und beide Umwege waren falsch. Zuerst
+galt ein Fenster von zwölf Tagen, zusammen mit einer Sieben-Tage-Frist für
+Häkchen: Ein Rezept weiter vorn im Plan fehlte auf der Liste, und jede Woche
+stand ohnehin wieder alles offen da. Dann fiel beides weg, und zwar zu viel:
+Ohne jede Zeitgrenze verließ nichts mehr die Liste, kein Häkchen verfiel, und
+der Erledigt-Block wuchs auf 132 Posten an, die jede neu eingeplante Zutat
+verschluckten. Bei der Umstellung darauf räumt die App diese Altlast
+**einmalig** weg — alle Häkchen auf einmal, unabhängig vom Alter.
 
 **Verschoben? Dann fragt die Einkaufsliste nach.** Ein Gericht, das von einem Tag auf
 einen anderen wandert, sieht für die App genauso aus wie eines, das gegessen

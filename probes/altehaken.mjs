@@ -1,18 +1,23 @@
 /**
- * Häkchen aus der Zeit der Wochenfrist dürfen keine Zutat verschlucken.
+ * Die einmalige Leerung — Martins „Erledigt (132)".
  *
- * Martin, direkt nach der Umstellung: „Es werden keine Zutaten mehr in die
- * Einkaufsliste reingepackt, wenn ich ein Rezept draufpacke."
+ * Sein Bildschirmfoto vom 27.11. zeigte 132 abgehakte Zutaten und darüber
+ * nichts:
  *
- * Sie wurden reingepackt — nur sofort abgehakt. Seine Häkchen stammten aus
- * der Zeit, als sie nach sieben Tagen verfielen; seit „abgehakt ist abgehakt"
- * galten sie für immer, und jede neu eingeplante Zutat rutschte gleich in den
- * Erledigt-Block.
+ * > „Rezept auf Plan gepackt aber keine Zutaten in der Einkaufsliste."
+ *
+ * Sie wurden reingepackt — nur sofort abgehakt. Die Marken stammten aus der
+ * Zeit der Wochenfrist und galten nach deren Abschaffung für immer.
+ *
+ * Ein erster Versuch gab jeder Marke noch sieben Tage Nachfrist und lief ins
+ * Leere: Die App hatte abgelaufene Marken vorher ohnehin bei jedem Speichern
+ * weggeräumt, also **war keine** älter als eine Woche, und die Umstellung
+ * entfernte so gut wie nichts. Deshalb jetzt der klare Schnitt.
  *
  * **Diese Probe stellt einen echten alten Stand her** — nicht einen
  * nachgebauten: Sie schreibt in die Ablage, die die App beim Start einliest,
- * nimmt die Fassungsnummer heraus und datiert das Häkchen zurück. Dann lädt
- * sie neu und sieht nach, wo die Zutat steht.
+ * und nimmt die Fassungsnummer heraus. Dann lädt sie neu und sieht nach, wo
+ * die Zutaten stehen.
  */
 
 import {
@@ -49,112 +54,139 @@ const ablage = () =>
     ABLAGE,
   )
 
+/** Wie viele Zeilen trägt die Liste insgesamt? */
+const zeilen = () =>
+  page.evaluate(
+    () =>
+      document.querySelectorAll('main button[aria-label$=" bearbeiten"]').length,
+  )
+
 /**
- * Die Ablage auf die alte Welt zurückdrehen: Fassung raus, Häkchen zurück
- * datiert. Genau so sah Martins Gerät am Tag des Updates aus.
+ * Die Ablage auf eine ältere Welt zurückdrehen: Fassung heraus, Datum der
+ * Marken auf `tage` zurück. Genau so sah Martins Gerät aus.
  */
-async function zurueckDatieren(tage) {
+async function zurueckDatieren(tage, fassung) {
   await page.evaluate(
-    ([key, zurueck]) => {
+    ([key, zurueck, version]) => {
       const alles = JSON.parse(localStorage.getItem(key))
       const datum = new Date()
       datum.setDate(datum.getDate() - zurueck)
       const iso = datum.toISOString().slice(0, 10)
-      delete alles.shopping.rulesVersion
+      if (version === null) delete alles.shopping.rulesVersion
+      else alles.shopping.rulesVersion = version
       for (const schluessel of Object.keys(alles.shopping.checked)) {
         alles.shopping.checked[schluessel] = iso
       }
       localStorage.setItem(key, JSON.stringify(alles))
     },
-    [ABLAGE, tage],
+    [ABLAGE, tage, fassung ?? null],
   )
   await page.reload()
-  await page.waitForTimeout(1200)
+  await page.waitForTimeout(1400)
   await abbruch(page)
 }
 
-// === Aufbau: einplanen und abhaken =======================================
+const abhaken = async (name) => {
+  await page
+    .locator('button[aria-pressed]')
+    .filter({ hasText: name })
+    .first()
+    .click()
+  await page.waitForTimeout(900)
+  await abbruch(page)
+}
+
+// === Aufbau: drei Zutaten einplanen und abhaken ===========================
 await rezept(page, 'Spaghetti', {
-  zutaten: [{ name: 'Nudeln', menge: 500, einheit: 'g' }],
+  zutaten: [
+    { name: 'Nudeln', menge: 500, einheit: 'g' },
+    { name: 'Zwiebeln', menge: 2, einheit: 'Stück' },
+    { name: 'Olivenöl', menge: 50, einheit: 'ml' },
+  ],
 })
 await einplanen(page, 'Spaghetti')
 await zumReiter(page, 'Einkauf')
 
-pruefe('die Zutat steht zuerst offen da', (await istOffen('Nudeln')) === true)
+pruefe('die Zutaten stehen zuerst offen da', (await zeilen()) === 3, await zeilen())
 
-await page
-  .locator('button[aria-pressed]')
-  .filter({ hasText: 'Nudeln' })
-  .first()
-  .click()
-await page.waitForTimeout(900)
-await abbruch(page)
-pruefe('abgehakt steht sie unten', (await istOffen('Nudeln')) === false)
+for (const name of ['Nudeln', 'Zwiebeln', 'Olivenöl']) await abhaken(name)
+pruefe('abgehakt stehen sie unten', (await istOffen('Nudeln')) === false)
 
 const vorher = await ablage()
-notiz('abgelegter Stand', { checked: vorher?.checked, fassung: vorher?.rulesVersion })
-pruefe('die Ablage trägt die neue Fassung', vorher?.rulesVersion === 2, vorher?.rulesVersion)
+notiz('abgelegter Stand', {
+  checked: Object.keys(vorher?.checked ?? {}).length,
+  fassung: vorher?.rulesVersion,
+})
+pruefe('die Ablage trägt die heutige Fassung', vorher?.rulesVersion === 3,
+  vorher?.rulesVersion)
 
-// === 1 · Ein zwei Wochen altes Häkchen muss weichen ======================
-await zurueckDatieren(14)
+// === 1 · Martins Fall: alte Häkchen, ohne Fassung =========================
+await zurueckDatieren(90, null)
 await zumReiter(page, 'Einkauf')
 
 const nachher = await ablage()
-notiz('nach der Umstellung', {
+notiz('nach der Leerung', {
   checked: nachher?.checked,
   fassung: nachher?.rulesVersion,
 })
-pruefe('das alte Häkchen ist weg', Object.keys(nachher?.checked ?? {}).length === 0,
-  nachher?.checked)
-pruefe('die Zutat steht wieder offen oben — Martins Fall',
-  (await istOffen('Nudeln')) === true, await istOffen('Nudeln'))
+pruefe('alle alten Häkchen sind weg',
+  Object.keys(nachher?.checked ?? {}).length === 0, nachher?.checked)
+pruefe('die Zutaten stehen wieder offen oben — Martins Fall',
+  (await istOffen('Nudeln')) === true && (await istOffen('Olivenöl')) === true)
 pruefe('und die Fassung ist eingetragen, damit es einmalig bleibt',
-  nachher?.rulesVersion === 2, nachher?.rulesVersion)
+  nachher?.rulesVersion === 3, nachher?.rulesVersion)
 
 await page.screenshot({
   path: new URL('112-altehaken.png', import.meta.url).pathname,
 })
 
-// === 2 · Ein frisches Häkchen überlebt die Umstellung ====================
-await page
-  .locator('button[aria-pressed]')
-  .filter({ hasText: 'Nudeln' })
-  .first()
-  .click()
-await page.waitForTimeout(900)
-await abbruch(page)
-await zurueckDatieren(1)
+// === 2 · Auch ein taufrisches Häkchen geht mit ============================
+/*
+ * Genau hier scheiterte der erste Versuch: Er gab jeder Marke noch sieben
+ * Tage, und weil keine älter war, blieb praktisch alles stehen. Eine Marke
+ * von gestern muss also ebenfalls weichen.
+ */
+for (const name of ['Nudeln', 'Zwiebeln', 'Olivenöl']) await abhaken(name)
+await zurueckDatieren(1, null)
 await zumReiter(page, 'Einkauf')
 
 const frisch = await ablage()
-notiz('frisches Häkchen nach der Umstellung', frisch?.checked)
-pruefe('ein Häkchen von gestern bleibt stehen',
-  Object.keys(frisch?.checked ?? {}).length === 1, frisch?.checked)
-pruefe('die Zutat liegt weiter unten', (await istOffen('Nudeln')) === false)
+notiz('gestriges Häkchen nach der Leerung', frisch?.checked)
+pruefe('auch ein Häkchen von gestern ist weg',
+  Object.keys(frisch?.checked ?? {}).length === 0, frisch?.checked)
 
-// === 3 · Es passiert genau einmal ========================================
+// === 3 · Die Zwischenfassung wird mitgenommen =============================
 /*
- * Der Kern von „abgehakt ist abgehakt": Ist die Fassung einmal eingetragen,
- * darf kein Alter der Welt ein Häkchen noch wegräumen. Sonst wäre die
- * Wochenfrist durch die Hintertür zurück.
+ * Fassung 2 („abgehakt ist abgehakt", ohne Leerung) hat einen Nachmittag
+ * gelebt — auf Martins Gerät. Ohne diesen Schritt bliebe ausgerechnet sein
+ * Stand liegen.
  */
-await page.evaluate(
-  ([key]) => {
-    const alles = JSON.parse(localStorage.getItem(key))
-    for (const schluessel of Object.keys(alles.shopping.checked)) {
-      alles.shopping.checked[schluessel] = '2026-01-01'
-    }
-    localStorage.setItem(key, JSON.stringify(alles))
-  },
-  [ABLAGE],
-)
+for (const name of ['Nudeln', 'Zwiebeln', 'Olivenöl']) await abhaken(name)
+await zurueckDatieren(30, 2)
+await zumReiter(page, 'Einkauf')
+
+const zwischen = await ablage()
+notiz('Stand der Zwischenfassung nach dem Start', {
+  checked: zwischen?.checked,
+  fassung: zwischen?.rulesVersion,
+})
+pruefe('ein Stand der Fassung 2 wird ebenfalls geleert',
+  Object.keys(zwischen?.checked ?? {}).length === 0, zwischen?.checked)
+
+// === 4 · Es passiert genau einmal =========================================
+/*
+ * Der Kern von „abgehakt ist abgehakt": Steht die Fassung, darf kein Start
+ * der Welt noch ein Häkchen wegräumen. Sonst wäre jeder Neustart ein
+ * Datenverlust.
+ */
+await abhaken('Nudeln')
 await page.reload()
-await page.waitForTimeout(1200)
+await page.waitForTimeout(1400)
 await abbruch(page)
 await zumReiter(page, 'Einkauf')
 
-notiz('uraltes Häkchen bei gesetzter Fassung', (await ablage())?.checked)
-pruefe('ein uraltes Häkchen bleibt stehen, sobald die Fassung sitzt',
+notiz('Häkchen nach einem gewöhnlichen Neustart', (await ablage())?.checked)
+pruefe('bei gesetzter Fassung überlebt ein Häkchen den Neustart',
   (await istOffen('Nudeln')) === false, await istOffen('Nudeln'))
 
 await browser.close()

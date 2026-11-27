@@ -651,15 +651,17 @@ describe('Rauf, runter — die Liste folgt dem Plan', () => {
   })
 
   /**
-   * **Der Kern von Martins Ärger.**
+   * **Martins Forderung, zweimal gestellt:** „Ich möchte, wenn ich ein Rezept
+   * in den Essensplan einpacke, dass die Zutaten in die Einkaufsliste
+   * reinkommen." Also reißt ein dazugekommenes Gericht das Häkchen wieder auf.
    *
-   * `checkedPlan` muss hier gesetzt sein, sonst beweist der Test nichts: Die
-   * alte Regel verglich die gemerkten Plan-Stellen mit den heutigen, und ohne
-   * gemerkte Stellen hätte sie ohnehin nichts getan. So steht sie scharf —
-   * abgehakt wurde, als nur Spaghetti im Plan stand, und danach kamen zwei
-   * Gerichte dazu. Gegen den vorigen Stand ist das rot.
+   * `checkedPlan` **muss** hier gesetzt sein, sonst beweist der Test nichts:
+   * Die Regel vergleicht die gemerkten Plan-Stellen mit den heutigen, und ohne
+   * gemerkte Stellen tut sie gar nichts. Genau daran ist die Gegenprobe in
+   * Paket U vorbeigelaufen. So steht sie scharf — abgehakt wurde, als nur
+   * Spaghetti im Plan stand, danach kamen zwei Gerichte dazu.
    */
-  it('abgehakt bleibt abgehakt, auch wenn Gerichte dazukommen', () => {
+  it('ein dazugekommenes Gericht holt die Zutat zurück nach oben', () => {
     const abgehakt = {
       ...emptyShoppingState(),
       checked: { [nudelKey]: HEUTE },
@@ -674,8 +676,47 @@ describe('Rauf, runter — die Liste folgt dem Plan', () => {
       catalog,
       abgehakt,
     )
-    expect(liste[0].checked).toBe(true)
+    expect(liste[0].checked).toBe(false)
     expect(liste[0].amount).toBe(1200)
+  })
+
+  /**
+   * **Die Gegenseite, ohne die das Aufreißen wieder zur Plage würde.** Ändert
+   * sich am Plan nichts, bleibt das Häkchen liegen — kein Verfallsdatum, kein
+   * „jede Woche steht wieder alles offen da".
+   */
+  it('ohne neues Gericht bleibt abgehakt abgehakt', () => {
+    const abgehakt = {
+      ...emptyShoppingState(),
+      checked: { [nudelKey]: HEUTE },
+      checkedPlan: { [nudelKey]: [planPosition('2026-10-20_dinner', 'a', 0)] },
+    }
+    const liste = buildShoppingList(
+      [plan(nudelrezept('a', 'Spaghetti', 500), 2, '2026-10-20_dinner')],
+      catalog,
+      abgehakt,
+    )
+    expect(liste[0].checked).toBe(true)
+  })
+
+  /**
+   * **Ein verschobenes Gericht ist kein neues.** Dieselbe Rezeptkennung an
+   * einem anderen Tag: `hasNewDish` paart die beiden und zählt sie nicht als
+   * Zuwachs. Ob wirklich verschoben oder gegessen-und-neu-geplant, kann die
+   * App nicht wissen — dafür fragt sie nach (siehe `movedDishes`).
+   */
+  it('ein bloß verschobenes Gericht reißt das Häkchen nicht auf', () => {
+    const abgehakt = {
+      ...emptyShoppingState(),
+      checked: { [nudelKey]: HEUTE },
+      checkedPlan: { [nudelKey]: [planPosition('2026-10-20_dinner', 'a', 0)] },
+    }
+    const liste = buildShoppingList(
+      [plan(nudelrezept('a', 'Spaghetti', 500), 2, '2026-10-23_dinner')],
+      catalog,
+      abgehakt,
+    )
+    expect(liste[0].checked).toBe(true)
   })
 
   it('kein Zeitfenster: ein Rezept in zwei Monaten zählt mit', () => {

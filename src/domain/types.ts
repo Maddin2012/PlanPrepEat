@@ -1,6 +1,6 @@
 import { toPeople } from './people.ts'
 import { orderKey } from './shoppingKeys.ts'
-import { RULES_PERMANENT, toMarkMap, type MarkMap } from './shoppingMarks.ts'
+import { RULES_VERSION, toMarkMap, type MarkMap } from './shoppingMarks.ts'
 
 /** Datum im Format YYYY-MM-DD, immer als lokales Kalenderdatum gemeint. */
 export type ISODate = string
@@ -204,11 +204,11 @@ export interface ShoppingState {
   /**
    * Unter welcher Fassung der Regeln die Häkchen gesetzt wurden.
    *
-   * **Fehlt sie, stammt der Stand aus der Zeit der Wochenfrist.** Die Häkchen
-   * darin wurden mit dem Versprechen „gilt sieben Tage" gesetzt; seit das
-   * Abhaken unbefristet gilt, würden sie für immer stehen bleiben und jede
-   * neu eingeplante Zutat gleich wieder verschlucken. `retireWeeklyMarks`
-   * räumt sie einmalig auf und trägt dann diese Zahl ein.
+   * **Ist sie kleiner als die heutige Fassung, stammt der Stand aus einer
+   * älteren Welt.** Dann räumt `migrateChecks` die Häkchen einmalig weg und
+   * trägt die heutige Zahl ein. So entstand Martins „Erledigt (132)": Marken
+   * aus der Zeit der Wochenfrist, die danach unbefristet weitergalten und
+   * jede neu eingeplante Zutat gleich wieder verschluckten.
    */
   rulesVersion?: number
   /**
@@ -256,7 +256,7 @@ export const emptyShoppingState = (): ShoppingState => ({
   overrides: {},
   manual: [],
   // Ein frischer Stand hat nichts zu migrieren.
-  rulesVersion: RULES_PERMANENT,
+  rulesVersion: RULES_VERSION,
   storeOrder: [],
 })
 

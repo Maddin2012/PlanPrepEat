@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  RULES_PERMANENT,
+  RULES_VERSION,
   clearMark,
-  retireWeeklyMarks,
+  migrateChecks,
   setMark,
   toMarkMap,
 } from './shoppingMarks.ts'
@@ -64,78 +64,97 @@ describe('toMarkMap', () => {
 })
 
 /**
- * Martins Fehler vom 27.11., unmittelbar nach der Umstellung:
+ * Martins Bildschirmfoto vom 27.11.: „Erledigt (132)", darüber nichts.
  *
- * > „Es werden keine Zutaten mehr in die Einkaufsliste reingepackt, wenn ich
- * > ein Rezept draufpacke."
+ * > „Rezept auf Plan gepackt aber keine Zutaten in der Einkaufsliste."
  *
- * Sie wurden reingepackt — nur sofort abgehakt. Die Häkchen auf seinem Gerät
- * stammten aus der Zeit der Wochenfrist und galten seit der Umstellung für
- * immer. Jede neu eingeplante Zutat rutschte damit gleich in den
- * Erledigt-Block.
+ * Sie wurden reingepackt — nur sofort abgehakt. Die 132 Marken stammten aus
+ * der Zeit der Wochenfrist und galten nach deren Abschaffung für immer; jede
+ * neu eingeplante Zutat rutschte gleich in den Erledigt-Block.
+ *
+ * Ein erster Versuch gab jeder Marke noch ihre sieben Tage Nachfrist. Das
+ * ging ins Leere: Die App hatte abgelaufene Marken vorher ohnehin bei jedem
+ * Speichern weggeräumt, also war keine älter als eine Woche. Deshalb hier
+ * der klare Schnitt — **alles** weg, ohne Blick aufs Datum.
  */
-describe('retireWeeklyMarks', () => {
-  const HEUTE = '2026-11-27'
-  const VORGESTERN = '2026-11-25'
-  const ZWEI_WOCHEN_HER = '2026-11-13'
+describe('migrateChecks', () => {
+  const ALT = '2026-11-13'
+  const FAST_HEUTE = '2026-11-26'
 
   const stand = (extra: Partial<ShoppingState> = {}): ShoppingState => ({
     ...emptyShoppingState(),
-    // Ein Stand aus der alten Welt trägt die Fassung nicht.
+    // Ein Stand aus der alten Welt trägt die heutige Fassung nicht.
     rulesVersion: undefined,
     ...extra,
   })
 
-  it('wirft ein Häkchen weg, dessen Woche längst um ist', () => {
-    const neu = retireWeeklyMarks(
-      stand({ checked: { 'pasta|g': ZWEI_WOCHEN_HER } }),
-      HEUTE,
+  it('räumt alle Häkchen weg und trägt die Fassung ein', () => {
+    const neu = migrateChecks(
+      stand({ checked: { 'pasta|g': ALT, 'onion|g': ALT, 'oil|ml': ALT } }),
     )
     expect(neu.checked).toEqual({})
-    expect(neu.rulesVersion).toBe(RULES_PERMANENT)
-  })
-
-  it('lässt ein frisches Häkchen stehen — das liegt wirklich im Schrank', () => {
-    const neu = retireWeeklyMarks(
-      stand({ checked: { 'pasta|g': VORGESTERN } }),
-      HEUTE,
-    )
-    expect(neu.checked).toEqual({ 'pasta|g': VORGESTERN })
-  })
-
-  it('nimmt die gemerkten Plan-Stellen des weggefallenen Häkchens mit', () => {
-    const neu = retireWeeklyMarks(
-      stand({
-        checked: { 'pasta|g': ZWEI_WOCHEN_HER, 'onion|g': VORGESTERN },
-        checkedPlan: {
-          'pasta|g': ['2026-11-13_dinner|r1|0'],
-          'onion|g': ['2026-11-25_dinner|r2|0'],
-        },
-      }),
-      HEUTE,
-    )
-    expect(Object.keys(neu.checkedPlan)).toEqual(['onion|g'])
+    expect(neu.rulesVersion).toBe(RULES_VERSION)
   })
 
   /**
-   * **Der Kern von „abgehakt ist abgehakt".** Ein Stand, der die Fassung schon
-   * trägt, wird nicht angefasst — egal wie alt die Marken sind. Ohne diese
-   * Grenze wäre die Wochenfrist durch die Hintertür zurück.
+   * **Genau der Fall, an dem der erste Versuch scheiterte.** Ein Häkchen von
+   * gestern ist nicht alt — und muss trotzdem weg, sonst bleibt von Martins
+   * 132 so gut wie alles stehen.
    */
-  it('rührt einen Stand der neuen Fassung nicht an', () => {
-    const schonUmgestellt: ShoppingState = {
+  it('räumt auch ein taufrisches Häkchen weg', () => {
+    expect(migrateChecks(stand({ checked: { 'pasta|g': FAST_HEUTE } })).checked)
+      .toEqual({})
+  })
+
+  it('nimmt die gemerkten Plan-Stellen mit', () => {
+    const neu = migrateChecks(
+      stand({
+        checked: { 'pasta|g': ALT },
+        checkedPlan: { 'pasta|g': ['2026-11-13_dinner|r1|0'] },
+      }),
+    )
+    expect(neu.checkedPlan).toEqual({})
+  })
+
+  /**
+   * Die Zwischenfassung 2 („abgehakt ist abgehakt", ohne Leerung) hat genau
+   * einen Nachmittag gelebt — auf Martins Gerät. Sie muss mitgenommen werden.
+   */
+  it('nimmt auch einen Stand der Zwischenfassung mit', () => {
+    const neu = migrateChecks(stand({ checked: { 'pasta|g': ALT }, rulesVersion: 2 }))
+    expect(neu.checked).toEqual({})
+    expect(neu.rulesVersion).toBe(RULES_VERSION)
+  })
+
+  /**
+   * **Die Grenze, die alles zusammenhält.** Steht die Fassung, wird nie wieder
+   * angefasst — sonst wäre jeder Start ein Datenverlust.
+   */
+  it('rührt einen Stand der heutigen Fassung nicht an', () => {
+    const schonGeleert: ShoppingState = {
       ...emptyShoppingState(),
       checked: { 'pasta|g': '2026-06-01' },
-      rulesVersion: RULES_PERMANENT,
+      rulesVersion: RULES_VERSION,
     }
-    expect(retireWeeklyMarks(schonUmgestellt, HEUTE)).toBe(schonUmgestellt)
+    expect(migrateChecks(schonGeleert)).toBe(schonGeleert)
   })
 
   it('zweimal angewendet ergibt dasselbe wie einmal', () => {
-    const einmal = retireWeeklyMarks(
-      stand({ checked: { a: ZWEI_WOCHEN_HER, b: VORGESTERN } }),
-      HEUTE,
+    const einmal = migrateChecks(stand({ checked: { a: ALT, b: FAST_HEUTE } }))
+    expect(migrateChecks(einmal)).toBe(einmal)
+  })
+
+  it('lässt eigene Posten, Mengen und die Ladenreihenfolge in Ruhe', () => {
+    const neu = migrateChecks(
+      stand({
+        checked: { 'pasta|g': ALT },
+        overrides: { 'pasta|g': 750 },
+        manual: [{ id: 'm1', name: 'Klopapier', amount: null, unit: null }],
+        storeOrder: ['pasta', 'onion'],
+      }),
     )
-    expect(retireWeeklyMarks(einmal, HEUTE)).toEqual(einmal)
+    expect(neu.overrides).toEqual({ 'pasta|g': 750 })
+    expect(neu.manual).toHaveLength(1)
+    expect(neu.storeOrder).toEqual(['pasta', 'onion'])
   })
 })

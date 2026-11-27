@@ -222,7 +222,14 @@ function toItem(bucket: Bucket, state: ShoppingState): ShoppingItem {
     // in der Liste nur mit dem Namen dargestellt.
     amount: amount === 0 ? null : amount,
     unit: amount === 0 ? null : bucket.unit,
-    checked: isChecked(state.checked, bucket.key),
+    // Abgehakt bleibt abgehakt — bis ein Gericht dazukommt, das die Zutat
+    // braucht. Martin: „Ich möchte, wenn ich ein Rezept in den Essensplan
+    // einpacke, dass die Zutaten in die Einkaufsliste reinkommen." Die
+    // Paarung in `planChange` geht über die Rezeptkennung, also zählt ein
+    // bloß verschobenes Gericht nicht als neu; dafür gibt es die Rückfrage.
+    checked:
+      isChecked(state.checked, bucket.key) &&
+      !hasNewDish(planChange(state.checkedPlan[bucket.key], bucket.positions)),
     edited: hasOverride,
     manual: false,
     sources: [...bucket.sources].sort((a, b) => a.localeCompare(b, 'de')),
