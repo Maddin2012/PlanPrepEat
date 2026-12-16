@@ -10,6 +10,26 @@ import type {
 export type Unsubscribe = () => void
 
 /**
+ * Woher ein Stand kommt — aus dem Zwischenspeicher des Geräts oder vom Server.
+ *
+ * **Warum das die Oberfläche etwas angeht.** Firestore ruft mit eingeschaltetem
+ * Zwischenspeicher sofort auf, noch bevor der Server geantwortet hat. Kennt der
+ * Zwischenspeicher die Abfrage nicht, ist dieser erste Aufruf **leer** — und
+ * sieht genauso aus wie „da ist wirklich nichts". Wer daraufhin Daten löscht,
+ * löscht sie zu Unrecht.
+ *
+ * Genau das ist am 16.12. passiert: Der Aufräumer der Einkaufsliste hielt den
+ * leeren ersten Aufruf für einen geleerten Essensplan und warf Martins sämtliche
+ * Häkchen weg — gespeichert, auf allen Geräten.
+ *
+ * `fromCache` ist deshalb kein Beiwerk, sondern die Antwort auf „darf ich auf
+ * diesen Stand hin etwas wegwerfen?".
+ */
+export interface SnapshotMeta {
+  fromCache: boolean
+}
+
+/**
  * Beim Speichern eines Rezepts: `undefined` lässt ein vorhandenes Foto
  * unberührt, `null` löscht es, ein String setzt ein neues.
  */
@@ -38,7 +58,9 @@ export interface Repository {
   subscribeIngredients(listener: (items: Ingredient[]) => void): Unsubscribe
   saveIngredient(ingredient: Ingredient): Promise<void>
 
-  subscribeRecipes(listener: (recipes: Recipe[]) => void): Unsubscribe
+  subscribeRecipes(
+    listener: (recipes: Recipe[], meta: SnapshotMeta) => void,
+  ): Unsubscribe
   /** Lädt das Vollbild nach — es liegt getrennt vom Rezept, damit die
    *  Rezeptliste nicht bei jedem Öffnen Megabytes an Bildern zieht. */
   loadPhoto(recipeId: string): Promise<string | null>
@@ -60,7 +82,7 @@ export interface Repository {
   subscribeSlots(
     from: ISODate,
     to: ISODate,
-    listener: (slots: PlanSlot[]) => void,
+    listener: (slots: PlanSlot[], meta: SnapshotMeta) => void,
   ): Unsubscribe
   /** Leere `entries` löschen den Platz, statt ein leeres Dokument zu hinterlassen. */
   setSlot(key: string, entries: PlanEntry[]): Promise<void>

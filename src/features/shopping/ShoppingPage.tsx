@@ -39,6 +39,7 @@ import {
   collectPlanned,
   movedDishes,
   liveShoppingKeys,
+  mayPruneMarks,
   manualKey,
   parseManualKey,
   orderKey,
@@ -134,8 +135,16 @@ export default function ShoppingPage() {
     return { from: heute, to: addDays(heute, CALENDAR_FUTURE_DAYS) }
   }, [])
 
-  const { data: slots, loading: slotsLoading } = useSlots(from, to)
-  const { data: recipeList, loading: recipesLoading } = useRecipes()
+  const {
+    data: slots,
+    loading: slotsLoading,
+    synced: slotsSynced,
+  } = useSlots(from, to)
+  const {
+    data: recipeList,
+    loading: recipesLoading,
+    synced: recipesSynced,
+  } = useRecipes()
   const recipesById = useMemo(
     () => new Map(recipeList.map((recipe) => [recipe.id, recipe])),
     [recipeList],
@@ -179,19 +188,32 @@ export default function ShoppingPage() {
    * Häkchen blieb liegen.
    *
    * Hier läuft auch die einmalige Leerung alter Häkchen — siehe
-   * `migrateChecks`. Dieselben Wächter, dieselbe Schreibstelle.
+   * `migrateChecks`. Dieselbe Schreibstelle, aber **nicht** dieselben Wächter:
+   * Die Leerung hängt nicht am Essensplan und soll nicht auf ihn warten.
    *
-   * **Die Wächter sind der heikle Teil.** Solange die Daten noch unterwegs
-   * sind, ist der Plan leer, und ein Aufräumen gegen einen leeren Plan würde
-   * jedes Häkchen wegwerfen. Deshalb erst, wenn alle drei Bestände da sind.
+   * **Die Wächter sind der heikle Teil, und meine waren zu schwach.** Ich habe
+   * mich auf `loading` verlassen; das heißt aber nur „der erste Stand ist da",
+   * nicht „der Stand stimmt". Firestore ruft mit eingeschaltetem
+   * Zwischenspeicher sofort auf, und wenn der die Abfrage nicht kennt, ist
+   * dieser erste Aufruf leer. Am 16.12. hat der Aufräumer das für einen
+   * geleerten Essensplan gehalten und Martins sämtliche Häkchen gelöscht.
+   * Was jetzt davorsteht, steht in `mayPruneMarks`.
    */
   useEffect(() => {
-    if (stateLoading || slotsLoading || recipesLoading) return
+    if (stateLoading) return
     // Erst die Altlast, dann das Aufräumen: `migrateChecks` leert die Häkchen
     // eines alten Standes einmalig, und `pruneShoppingState` wirft alles weg,
-    // dessen Rezept nicht mehr im Plan steht.
+    // dessen Rezept nicht mehr im Plan steht. Das Zweite nur, wenn der Blick
+    // auf den Plan etwas taugt — sonst bleibt es beim Ersten.
     const umgestellt = migrateChecks(state)
-    const sauber = pruneShoppingState(umgestellt, liveShoppingKeys(planned))
+    const sauber = mayPruneMarks({
+      slotsLoading,
+      recipesLoading,
+      slotsSynced,
+      recipesSynced,
+    })
+      ? pruneShoppingState(umgestellt, liveShoppingKeys(planned))
+      : umgestellt
     if (canonical(sauber) === canonical(state)) return
     // Das eigene Echo anmelden, sonst hielte die Seite diese Aufräumaktion für
     // eine fremde Änderung und würfe den Rückgängig-Stapel weg.
@@ -201,6 +223,8 @@ export default function ShoppingPage() {
     stateLoading,
     slotsLoading,
     recipesLoading,
+    slotsSynced,
+    recipesSynced,
     state,
     planned,
     repository,

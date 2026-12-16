@@ -9,6 +9,7 @@ import {
   collectPlanned,
   liveShoppingKeys,
   manualKey,
+  mayPruneMarks,
   parseManualKey,
   pruneShoppingState,
   shoppingKey,
@@ -422,7 +423,67 @@ describe('Nutzer-Zustand über der Liste', () => {
   })
 })
 
+/**
+ * Die Bremse vor dem Löschen.
+ *
+ * Am 16.12. hat die Einkaufsliste Martins sämtliche Häkchen weggeworfen: Beim
+ * Start kam der Essensplan erst leer aus dem Zwischenspeicher des Geräts, der
+ * Aufräumer hielt das für einen geleerten Plan und schrieb das Ergebnis
+ * zurück. Diese Tests halten fest, wann überhaupt gelöscht werden darf.
+ */
+describe('mayPruneMarks', () => {
+  const guterBlick = {
+    slotsLoading: false,
+    recipesLoading: false,
+    slotsSynced: true,
+    recipesSynced: true,
+  }
+
+  it('erlaubt das Aufräumen, wenn alles da und echt ist', () => {
+    expect(mayPruneMarks(guterBlick)).toBe(true)
+  })
+
+  it('verbietet es, solange etwas lädt', () => {
+    expect(mayPruneMarks({ ...guterBlick, slotsLoading: true })).toBe(false)
+    expect(mayPruneMarks({ ...guterBlick, recipesLoading: true })).toBe(false)
+  })
+
+  /** **Martins Fall.** Der Stand ist da, aber nur aus dem Gerät. */
+  it('verbietet es bei einem Stand, der nur aus dem Zwischenspeicher kommt', () => {
+    expect(mayPruneMarks({ ...guterBlick, slotsSynced: false })).toBe(false)
+    expect(mayPruneMarks({ ...guterBlick, recipesSynced: false })).toBe(false)
+  })
+
+  /**
+   * **Ein Irrtum von mir, festgehalten.** Hier stand einmal „bei leerem Plan
+   * nicht aufräumen", weil ich das für einen kostenlosen zusätzlichen Schutz
+   * hielt. Es kostet: Wer sein letztes Rezept aus dem Plan nimmt, fände die
+   * Zutaten beim erneuten Einplanen abgehakt vor. Ein leerer Stand vom Server
+   * heißt, dass der Plan leer ist — dann wird aufgeräumt.
+   */
+  it('erlaubt es auch bei leerem Plan, solange der Stand echt ist', () => {
+    expect(mayPruneMarks(guterBlick)).toBe(true)
+  })
+})
+
 describe('pruneShoppingState', () => {
+  /**
+   * **Die Schärfe dieser Funktion, festgehalten.** Mit leerer Schlüsselmenge
+   * löscht sie alles. Das ist richtig so — aber jeder, der sie aufruft, muss
+   * wissen, womit er es zu tun hat. Deshalb `mayPruneMarks` davor.
+   */
+  it('löscht bei leerer Schlüsselmenge jedes Häkchen', () => {
+    const state: ShoppingState = {
+      ...emptyShoppingState(),
+      checked: { a: HEUTE, b: HEUTE, c: HEUTE },
+      checkedPlan: { a: ['2026-12-16_dinner|r1|0'] },
+    }
+    expect(pruneShoppingState(state, new Set())).toMatchObject({
+      checked: {},
+      checkedPlan: {},
+    })
+  })
+
   it('räumt Zustand weg, dessen Posten aus dem Plan geflogen ist', () => {
     const state: ShoppingState = {
       checked: { [shoppingKey('onion', 'g')]: HEUTE, [manualKey('m1')]: HEUTE },

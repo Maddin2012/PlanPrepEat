@@ -1,5 +1,10 @@
 [
   {
+    "datum": "2026-12-16",
+    "art": "fehler",
+    "text": "Abgehakte Zutaten standen wieder offen auf der Liste, ohne dass du irgendetwas getan hattest. Ursache: Beim Start holt die App den Essensplan erst aus dem Speicher des Handys und dann vom Server. Der erste Griff kann leer ausgehen — und die App hat das für „der Essensplan ist leer“ gehalten und daraufhin **alle Häkchen gelöscht**, auf allen Geräten. Kurz darauf kam der echte Plan, und die Liste stand wieder offen da. Die App räumt jetzt nur noch auf, wenn sie den Plan wirklich vom Server gesehen hat. Bist du unterwegs ohne Netz, wird eben nicht aufgeräumt — Häkchen sind wichtiger als Ordnung. Die Häkchen, die dabei verloren gingen, sind weg; da ist nichts wiederzuholen."
+  },
+  {
     "datum": "2026-11-27",
     "art": "fehler",
     "text": "Deine Liste zeigte „Erledigt (132)“ und darüber nichts — ein halbes Jahr abgehakte Zutaten, eingefroren, und jede neu eingeplante steckte schon darin. **Beim nächsten Öffnen sind alle Häkchen weg.** Sauberer Anfang: Was ab heute im Essensplan steht, erscheint offen auf der Liste. Das kann einmalig eine längere Liste sein. Danach bleibt sie kurz, denn vergangene Tage zählen nicht mehr mit — gekocht ist gekocht, dafür muss niemand mehr einkaufen. Der Essensplan selbst bleibt unverändert, mit allen alten Tagen."

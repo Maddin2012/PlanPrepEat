@@ -19,6 +19,22 @@ export interface Loaded<T> {
   loading: boolean
 }
 
+/**
+ * Ein Bestand, dem man ansieht, ob er schon einmal **echt** war.
+ *
+ * `loading: false` heißt nur „der erste Stand ist eingetroffen". Mit
+ * Firestores Zwischenspeicher kann dieser erste Stand aus dem Gerät kommen
+ * und leer sein, obwohl auf dem Server etwas liegt. `synced` wird erst wahr,
+ * wenn ein Stand vom Server dabei war — und bleibt es dann (siehe
+ * `SnapshotMeta`).
+ *
+ * Wer auf einen Bestand hin **etwas löscht**, muss `synced` abfragen. Wer ihn
+ * nur anzeigt, nicht: Lieber der Stand von gestern als ein leerer Bildschirm.
+ */
+export interface LoadedSynced<T> extends Loaded<T> {
+  synced: boolean
+}
+
 export function useIngredients(): Loaded<Ingredient[]> {
   const repository = useRepository()
   const [state, setState] = useState<Loaded<Ingredient[]>>({
@@ -45,17 +61,25 @@ export function useIngredientMap(): Map<string, Ingredient> {
   )
 }
 
-export function useRecipes(): Loaded<Recipe[]> {
+export function useRecipes(): LoadedSynced<Recipe[]> {
   const repository = useRepository()
-  const [state, setState] = useState<Loaded<Recipe[]>>({
+  const [state, setState] = useState<LoadedSynced<Recipe[]>>({
     data: [],
     loading: true,
+    synced: false,
   })
 
   useEffect(() => {
     setState((current) => ({ ...current, loading: true }))
-    return repository.subscribeRecipes((data) =>
-      setState({ data, loading: false }),
+    return repository.subscribeRecipes((data, meta) =>
+      setState((current) => ({
+        data,
+        loading: false,
+        // Klebend: Einmal vom Server gesehen bleibt gesehen. Geht das Netz
+        // später weg, liefert Firestore wieder aus dem Zwischenspeicher —
+        // das macht den Bestand aber nicht wieder zweifelhaft.
+        synced: current.synced || !meta.fromCache,
+      })),
     )
   }, [repository])
 
@@ -68,18 +92,23 @@ export function useRecipeMap(): Map<string, Recipe> {
 }
 
 /** Die Mahlzeiten-Plätze eines Datumsbereichs, beide Enden eingeschlossen. */
-export function useSlots(from: ISODate, to: ISODate): Loaded<PlanSlot[]> {
+export function useSlots(from: ISODate, to: ISODate): LoadedSynced<PlanSlot[]> {
   const repository = useRepository()
-  const [state, setState] = useState<Loaded<PlanSlot[]>>({
+  const [state, setState] = useState<LoadedSynced<PlanSlot[]>>({
     data: [],
     loading: true,
+    synced: false,
   })
 
   useEffect(() => {
     // Beim Nachladen im Kalender nicht auf „lädt" zurückfallen — sonst
     // flackert das halbe Raster weg, obwohl das meiste schon dasteht.
-    return repository.subscribeSlots(from, to, (data) =>
-      setState({ data, loading: false }),
+    return repository.subscribeSlots(from, to, (data, meta) =>
+      setState((current) => ({
+        data,
+        loading: false,
+        synced: current.synced || !meta.fromCache,
+      })),
     )
   }, [repository, from, to])
 

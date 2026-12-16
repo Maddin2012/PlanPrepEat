@@ -26,7 +26,7 @@ type Session =
 
 type Status = 'loading' | 'setup' | 'ready' | 'error'
 
-interface RepositoryContextValue {
+export interface RepositoryContextValue {
   status: Status
   error: string | null
   repository: Repository | null
@@ -42,7 +42,9 @@ interface RepositoryContextValue {
   leave(): void
 }
 
-const RepositoryContext = createContext<RepositoryContextValue | null>(null)
+/** Exportiert, damit Tests eine Ablage unterschieben können. */
+export const RepositoryContext =
+  createContext<RepositoryContextValue | null>(null)
 
 function readSession(): Session | null {
   try {
@@ -63,6 +65,16 @@ function writeSession(session: Session | null): void {
   }
 }
 
+/**
+ * `?planVerzoegert=400` in der Adresszeile — **nur für die Prüfskripte** und
+ * nur im Probemodus ohne Firebase. Siehe `MemoryRepository.planVerzoegert`.
+ */
+function planVerzoegert(): number {
+  if (typeof location === 'undefined') return 0
+  const wert = Number(new URLSearchParams(location.search).get('planVerzoegert'))
+  return Number.isFinite(wert) && wert > 0 ? wert : 0
+}
+
 export function RepositoryProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [error, setError] = useState<string | null>(null)
@@ -71,7 +83,9 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 
   const connect = useCallback(async (session: Session) => {
     if (session.mode === 'memory') {
-      setRepository(new MemoryRepository('probe'))
+      setRepository(
+        new MemoryRepository('probe', { planVerzoegert: planVerzoegert() }),
+      )
       setHousehold(null)
       setStatus('ready')
       return

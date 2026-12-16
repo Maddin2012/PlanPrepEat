@@ -199,14 +199,20 @@ function collectBuckets(
 /**
  * Einen zusammengerechneten Posten in die Form der Liste bringen.
  *
- * **Abgehakt ist abgehakt.** Hier stand einmal eine Verzweigung, die ein
- * Häkchen von sich aus wieder aufreißen konnte — weil ein Gericht dazukam oder
- * weil die Menge über das Abgehakte stieg. Beides ist weg: Es sorgte dafür,
- * dass jede Woche wieder alles offen dastand, Mehl und Öl eingeschlossen.
+ * **Abgehakt ist abgehakt — bis ein neues Gericht die Zutat braucht.** Hier
+ * standen einmal zwei Verzweigungen, die ein Häkchen von sich aus aufreißen
+ * konnten: eine für ein dazugekommenes Gericht, eine für eine Menge, die über
+ * das Abgehakte stieg. Die zweite ist weg und bleibt weg — sie rechnete an
+ * einem Vorrat herum, von dem die App nichts weiß.
  *
- * Vom Häkchen zu wissen, ob es gesetzt ist, genügt. Verschwinden tut ein
- * Posten nur noch dadurch, dass sein Rezept aus dem Plan genommen wird — dann
- * räumt `pruneShoppingState` das Häkchen gleich mit weg.
+ * Die erste steht wieder unten in der Funktion, seit Martin sie zum zweiten
+ * Mal eingefordert hat: „Rezept in den Essensplan, Zutaten in die
+ * Einkaufsliste." Unbenutzbar war sie früher nur **zusammen** mit einer
+ * Wochenfrist, die daneben ohnehin jede Woche alles aufriss.
+ *
+ * Verschwinden tut ein Posten weiterhin nur dadurch, dass sein Rezept aus dem
+ * Plan genommen wird — dann räumt `pruneShoppingState` das Häkchen mit weg,
+ * aber nur, wenn `mayPruneMarks` das erlaubt.
  */
 function toItem(bucket: Bucket, state: ShoppingState): ShoppingItem {
   const override = state.overrides[bucket.key]
@@ -423,6 +429,37 @@ export function movedDishes(
  * Verfallene Marken fliegen hier ebenfalls raus. Nötig ist das nicht — beim
  * Rechnen werden sie ohnehin übergangen —, es hält nur das Dokument klein.
  */
+/**
+ * Darf auf diesen Blick auf den Essensplan hin etwas **gelöscht** werden?
+ *
+ * **Warum es diese Frage gibt.** `pruneShoppingState` wirft jedes Häkchen weg,
+ * dessen Zutat gerade nicht im Plan steht. Ist der Plan leer, wirft es *alles*
+ * weg — gespeichert, auf allen Geräten. Am 16.12. ist genau das passiert:
+ * Firestore rief mit leerem Zwischenspeicher auf, die Oberfläche hielt das für
+ * einen geleerten Essensplan, und Martins sämtliche Häkchen waren fort.
+ *
+ * **`synced` ist die ganze Antwort.** Ein Stand, der nur aus dem
+ * Zwischenspeicher kommt, taugt nicht zum Löschen. Wer offline ist, räumt
+ * eben nicht auf — Aufräumen ist Kosmetik, Häkchen sind Daten.
+ *
+ * **Ein leerer Plan ist dagegen kein Grund, die Hände stillzuhalten**, und
+ * das war ein Irrtum von mir. Ich hatte hier zusätzlich `plannedCount > 0`
+ * stehen, in der Annahme, das koste nichts. Die Browserprobe `wegwerfen.mjs`
+ * hat es widerlegt: Wer sein letztes Rezept aus dem Plan nimmt, behält die
+ * Häkchen in der Ablage, und beim erneuten Einplanen stünde die Zutat
+ * **abgehakt** da statt offen. Ein leerer Stand vom Server heißt schlicht,
+ * dass der Plan leer ist — dann ist Löschen richtig.
+ */
+export function mayPruneMarks(view: {
+  slotsLoading: boolean
+  recipesLoading: boolean
+  slotsSynced: boolean
+  recipesSynced: boolean
+}): boolean {
+  if (view.slotsLoading || view.recipesLoading) return false
+  return view.slotsSynced && view.recipesSynced
+}
+
 export function pruneShoppingState(
   state: ShoppingState,
   liveKeys: Set<string>,

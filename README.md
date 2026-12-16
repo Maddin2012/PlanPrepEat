@@ -97,6 +97,14 @@ Zutat braucht — dann steht sie wieder offen oben, denn dafür muss ja noch
 eingekauft werden. Ein bloß **verschobenes** Gericht zählt dabei nicht als
 neues; da fragt die App stattdessen nach (siehe unten).
 
+**Aufgeräumt wird nur gegen einen Plan, der wirklich vom Server kam.** Das
+klingt nach einer Feinheit und ist der Grund, warum am 16.12. sämtliche
+Häkchen verschwanden: Firestore liefert beim Start zuerst aus dem Speicher des
+Geräts, und wenn der die Abfrage nicht kennt, ist dieser erste Griff leer. Die
+App hielt das für einen geleerten Essensplan und löschte jedes Häkchen — auf
+allen Geräten. Jetzt entscheidet `mayPruneMarks` darüber; ohne Netz wird eben
+nicht aufgeräumt. Aufräumen ist Kosmetik, Häkchen sind Daten.
+
 **Die Liste rechnet ab heute, nach vorn ohne Grenze.** Was in sechs Wochen im
 Plan steht, zählt mit. Was gestern war, nicht — gekocht ist gekocht. Der
 Essensplan selbst bleibt davon unberührt und zeigt weiter alle vergangenen

@@ -15,6 +15,7 @@ import type {
   PhotoUpdate,
   RecipeDraft,
   Repository,
+  SnapshotMeta,
   Unsubscribe,
 } from '../repository.ts'
 import { toPeople } from '../../domain/people.ts'
@@ -41,10 +42,32 @@ export class MemoryRepository implements Repository {
   private listeners = new Set<() => void>()
   private storageKey: string | null
 
-  constructor(householdId = 'probe', options: { persist?: boolean } = {}) {
+  /**
+   * **Nur für die Prüfskripte.** Millisekunden, um die der Essensplan beim
+   * ersten Abonnieren verspätet eintrifft — davor kommt ein **leerer** Aufruf
+   * mit `fromCache: true`.
+   *
+   * Damit ist der Wettlauf nachstellbar, der am 16.12. Martins sämtliche
+   * Häkchen gelöscht hat: Firestore ruft mit eingeschaltetem Zwischenspeicher
+   * sofort auf, und wenn er die Abfrage nicht kennt, ist dieser erste Aufruf
+   * leer. Der Aufräumer hielt das für einen geleerten Essensplan.
+   *
+   * Ein Wettlauf lässt sich im Browser sonst nicht ehrlich nachstellen — und
+   * bei genau diesem ist zweimal etwas unwiederbringlich verloren gegangen.
+   * Deshalb steht der Schalter hier und nicht in der Probe. Er wirkt nur in
+   * der Speicher-Ablage, die in der veröffentlichten App gar nicht läuft,
+   * sobald Firebase eingerichtet ist.
+   */
+  private planVerzoegert = 0
+
+  constructor(
+    householdId = 'probe',
+    options: { persist?: boolean; planVerzoegert?: number } = {},
+  ) {
     this.householdId = householdId
     this.storageKey =
       options.persist === false ? null : `rezeptbuch:${householdId}`
+    this.planVerzoegert = options.planVerzoegert ?? 0
     this.restore()
   }
 
@@ -67,12 +90,16 @@ export class MemoryRepository implements Repository {
 
   // ---------------------------------------------------------------- Rezepte
 
-  subscribeRecipes(listener: (recipes: Recipe[]) => void): Unsubscribe {
+  subscribeRecipes(
+    listener: (recipes: Recipe[], meta: SnapshotMeta) => void,
+  ): Unsubscribe {
     return this.watch(() =>
       listener(
         [...this.recipes.values()].sort((a, b) =>
           a.name.localeCompare(b.name, 'de'),
         ),
+        // Hier gibt es keinen Server, auf den man warten könnte.
+        { fromCache: false },
       ),
     )
   }
@@ -131,21 +158,31 @@ export class MemoryRepository implements Repository {
   subscribeSlots(
     from: ISODate,
     to: ISODate,
-    listener: (slots: PlanSlot[]) => void,
+    listener: (slots: PlanSlot[], meta: SnapshotMeta) => void,
   ): Unsubscribe {
-    return this.watch(() => {
+    const lesen = () =>
       // Die Schlüssel beginnen mit dem Datum, ein Textvergleich reicht also
       // für die Bereichsprüfung — dieselbe Eigenschaft nutzt der
       // Firestore-Adapter für seine Abfrage.
-      listener(
-        [...this.slots.entries()]
-          .filter(([key]) => key >= `${from}_` && key <= `${to}_￿`)
-          .map(([key, entries]) => ({
-            key,
-            entries: entries.map((entry) => ({ ...entry })),
-          }))
-          .sort((a, b) => a.key.localeCompare(b.key)),
-      )
+      [...this.slots.entries()]
+        .filter(([key]) => key >= `${from}_` && key <= `${to}_￿`)
+        .map(([key, entries]) => ({
+          key,
+          entries: entries.map((entry) => ({ ...entry })),
+        }))
+        .sort((a, b) => a.key.localeCompare(b.key))
+
+    // Der Prüfschalter: erst ein leerer Aufruf „aus dem Zwischenspeicher",
+    // dann der echte. Siehe `planVerzoegert`.
+    let ersterAufruf = this.planVerzoegert > 0
+    return this.watch(() => {
+      if (ersterAufruf) {
+        ersterAufruf = false
+        listener([], { fromCache: true })
+        setTimeout(() => listener(lesen(), { fromCache: false }), this.planVerzoegert)
+        return
+      }
+      listener(lesen(), { fromCache: false })
     })
   }
 

@@ -34,6 +34,7 @@ import type {
   PhotoUpdate,
   RecipeDraft,
   Repository,
+  SnapshotMeta,
   Unsubscribe,
 } from '../repository.ts'
 import { newId } from '../ids.ts'
@@ -76,12 +77,16 @@ export class FirestoreRepository implements Repository {
 
   // ---------------------------------------------------------------- Rezepte
 
-  subscribeRecipes(listener: (recipes: Recipe[]) => void): Unsubscribe {
+  subscribeRecipes(
+    listener: (recipes: Recipe[], meta: SnapshotMeta) => void,
+  ): Unsubscribe {
     return onSnapshot(this.col('recipes'), (snapshot) => {
       const recipes = snapshot.docs.map((entry) =>
         toRecipe(entry.id, entry.data()),
       )
-      listener(recipes.sort((a, b) => a.name.localeCompare(b.name, 'de')))
+      listener(recipes.sort((a, b) => a.name.localeCompare(b.name, 'de')), {
+        fromCache: snapshot.metadata.fromCache,
+      })
     })
   }
 
@@ -152,7 +157,7 @@ export class FirestoreRepository implements Repository {
   subscribeSlots(
     from: ISODate,
     to: ISODate,
-    listener: (slots: PlanSlot[]) => void,
+    listener: (slots: PlanSlot[], meta: SnapshotMeta) => void,
   ): Unsubscribe {
     // Die Schlüssel beginnen mit dem Datum („2026-08-21_lunch"), also ordnet
     // Firestore sie von sich aus chronologisch. Das \uf8ff am Ende steht hinter
@@ -177,7 +182,12 @@ export class FirestoreRepository implements Repository {
             .filter((item): item is PlanEntry => item !== null),
         }
       })
-      listener(slots.sort((a, b) => a.key.localeCompare(b.key)))
+      // `fromCache` muss mit: Ein erster Aufruf aus dem Zwischenspeicher kann
+      // leer sein, obwohl der Plan voll ist. Wer das für bare Münze nimmt,
+      // löscht Häkchen, die es noch geben müsste — siehe `SnapshotMeta`.
+      listener(slots.sort((a, b) => a.key.localeCompare(b.key)), {
+        fromCache: snapshot.metadata.fromCache,
+      })
     })
   }
 

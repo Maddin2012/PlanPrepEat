@@ -48,6 +48,7 @@ Playwright, sagt der Läufer genau diesen Befehl.
 | `ohne-streichen.mjs` | Das Streichen ist fort — und daneben ist nichts kaputt: Menge ändern geht weiter, eigene Posten bleiben löschbar. |
 | `rueckgaengig.mjs` | Der Rückgängig-Knopf über Häkchen, Menge, gelöschten Posten und Reiterwechsel, mit einer Messung der Kopfzeilenbreite. |
 | `altehaken.mjs` | Die einmalige Leerung alter Häkchen — stellt dafür einen **echten** alten Stand in der Ablage her, statt ihn nachzubauen. Auch ein Häkchen von gestern muss weichen: Genau daran ist ein erster Versuch mit Nachfrist gescheitert. |
+| `wegwerfen.mjs` | Dass die App beim Start **keine Häkchen wegwirft**, wenn der Essensplan kurz leer aussieht. Stellt den Wettlauf über `?planVerzoegert=600` echt nach — und prüft daneben, dass ein wirklich entferntes Rezept weiterhin aufgeräumt wird. Ohne das Zweite wäre „nie löschen" eine grüne Probe. |
 | `liste.mjs` | Die Grundregel am Stück: Rezept rauf → Zutaten rauf, summiert; abhaken; ein drittes Gericht holt die Zutat **zurück nach oben**, ohne neues Gericht bleibt sie liegen; Rezept runter → Zutaten runter; was auf gestern liegt, fällt heraus. |
 | `erledigt.mjs` | Der Erledigt-Block steht alphabetisch, während oben die geschobene Ladenreihenfolge gilt. Schiebt dafür erst eine Runde, die dem Alphabet widerspricht. |
 | `verschieben.mjs` | Langes Drücken verschiebt ein Gericht — und der **kurze Tipp** geht weiter. Letzteres ist die eigentliche Prüfung: Eine zu scharfe Geste macht den Essensplan unbedienbar. |
@@ -68,6 +69,11 @@ erraten werden müssen. Ein paar Stolpersteine, die Zeit gekostet haben:
   „<Zutat> bearbeiten". Den falschen zu nehmen, hakt nur ab.
 - **Zeilen zählen, nicht Textstellen.** In „Bratkartoffeln" steckt
   „Kartoffeln"; eine Textsuche über die Seite zählt doppelt.
+- Ein **Wettlauf** lässt sich von außen nicht nachstellen. Dafür hat die
+  Speicher-Ablage Prüfschalter, die über die Adresszeile anspringen
+  (`?planVerzoegert=600` lässt den Essensplan erst leer und dann echt
+  eintreffen). Das ist Testcode in der echten Quelle; er steht dort, weil
+  genau an dieser Stelle zweimal etwas unwiederbringlich verloren ging.
 - Für eine Gegenprobe muss die Sabotage **übersetzbar** sein. Sonst bricht
   `tsc` ab, der Läufer meldet den Baufehler — und früher lief die Probe
   stillschweigend gegen den alten Stand.
